@@ -69,10 +69,10 @@ export default function Schedule() {
         <select value={mgr} onChange={(e) => { setMgr(e.target.value); setSelected([]) }}><option value="">All managers</option>{managers.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}</select>
         <select value={role} onChange={(e) => { setRole(e.target.value); setSelected([]) }}><option value="">All roles</option><option value="agent">Agents</option><option value="campaign_manager">Campaign Managers</option><option value="ops_manager">Operations Managers</option><option value="support">Support</option><option value="executive">Executives</option></select>
         <input placeholder="Search name or ID" value={q} onChange={(e) => setQ(e.target.value)} />
-        {canEdit && <><button onClick={() => setBulk(true)} disabled={!selected.length}>Set week for {selected.length || ''} selected</button>
+        {canEdit && <><button onClick={() => setBulk(true)} disabled={!selected.length}>Plot schedule{selected.length ? ` (${selected.filter((id) => people.some((p) => p.id === id)).length})` : ''}</button>
           <button className="secondary" onClick={copyLastWeek} disabled={!people.length}>Copy last week</button></>}
       </div>}
-      {canEdit && <p className="muted small">Click a cell to set one day, or tick people and use "Set week" to apply a shift pattern with rest days.</p>}
+      {canEdit && <p className="muted small">Tick names (or the box at the top for everyone shown), then Plot schedule to set many people and days at once. Click a single cell to change one day.</p>}
       {!people.length ? <Empty>{scope.data && !own ? 'No one matches these filters. Agents show under a campaign once their Campaign is set (Roster or the People import); managers show under the campaigns they are assigned to.' : 'No people to show.'}</Empty> : (
         <div className="table-wrap"><table className="sched">
           <thead><tr>
@@ -90,7 +90,7 @@ export default function Schedule() {
         </table></div>
       )}
       {cell && <DayEdit cell={cell} me={me} onClose={() => setCell(null)} onSaved={() => { setCell(null); reload() }} />}
-      {bulk && <WeekPattern ids={selected} days={days} me={me} onClose={() => setBulk(false)} onSaved={() => { setBulk(false); reload() }} />}
+      {bulk && <WeekPattern ids={selected.filter((id) => people.some((p) => p.id === id))} days={days} me={me} onClose={() => setBulk(false)} onSaved={() => { setBulk(false); reload() }} />}
     </div>
   )
 }
@@ -121,28 +121,42 @@ function DayEdit({ cell, me, onClose, onSaved }) {
 }
 
 function WeekPattern({ ids, days, me, onClose, onSaved }) {
-  const [st, setSt] = useState('22:00'); const [en, setEn] = useState('07:00')
-  const [rest, setRest] = useState([5, 6])
+  const [st, setSt] = useState('22:00'); const [en, setEn] = useState('07:00'); const [brk, setBrk] = useState(60)
+  const [work, setWork] = useState([0, 1, 2, 3, 4])           // Mon–Fri ticked by default
+  const [restOthers, setRestOthers] = useState(true)
+  const [weeks, setWeeks] = useState(1)
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  const lastDay = addDays(days[0], weeks * 7 - 1)
   const save = async () => {
-    setBusy(true)
+    setBusy(true); setErr('')
     try {
-      const rows = ids.flatMap((id) => days.map((d, i) => rest.includes(i)
-        ? { employee_id: id, work_date: d, is_rest_day: true, start_time: null, end_time: null, created_by: me.id }
-        : { employee_id: id, work_date: d, is_rest_day: false, start_time: st, end_time: en, created_by: me.id }))
-      must(await supabase.from('shifts').upsert(rows, { onConflict: 'employee_id,work_date' }))
+      const rows = []
+      for (let w = 0; w < weeks; w++) for (let i = 0; i < 7; i++) {
+        const d = addDays(days[0], w * 7 + i)
+        for (const id of ids) {
+          if (work.includes(i)) rows.push({ employee_id: id, work_date: d, is_rest_day: false, start_time: st, end_time: en, break_minutes: Number(brk) || 0, created_by: me.id })
+          else if (restOthers) rows.push({ employee_id: id, work_date: d, is_rest_day: true, start_time: null, end_time: null, created_by: me.id })
+        }
+      }
+      for (let i = 0; i < rows.length; i += 500) must(await supabase.from('shifts').upsert(rows.slice(i, i + 500), { onConflict: 'employee_id,work_date' }))
       onSaved()
     } catch (e) { setErr(e.message) }
     setBusy(false)
   }
   return (
-    <Modal title={`Set week for ${ids.length} people`} onClose={onClose}>
-      <div className="form2"><label>Shift start<input type="time" value={st} onChange={(e) => setSt(e.target.value)} /></label><label>Shift end<input type="time" value={en} onChange={(e) => setEn(e.target.value)} /></label></div>
-      <p>Rest days</p>
-      <div className="row">{DOW.map((d, i) => <label key={d} className="check"><input type="checkbox" checked={rest.includes(i)} onChange={(e) => setRest(e.target.checked ? [...rest, i] : rest.filter((x) => x !== i))} /> {d}</label>)}</div>
-      <p className="muted small">This replaces any shifts these people already have from {dayLabel(days[0])} to {dayLabel(days[6])}.</p>
+    <Modal title={`Plot schedule for ${ids.length} ${ids.length === 1 ? 'person' : 'people'}`} onClose={onClose}>
+      <div className="form2">
+        <label>Start<input type="time" value={st} onChange={(e) => setSt(e.target.value)} /></label>
+        <label>End<input type="time" value={en} onChange={(e) => setEn(e.target.value)} /></label>
+        <label>Break (minutes)<input type="number" min="0" value={brk} onChange={(e) => setBrk(e.target.value)} /></label>
+        <label>Apply for<select value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>{[1, 2, 3, 4, 6, 8].map((n) => <option key={n} value={n}>{n === 1 ? 'This week only' : `${n} weeks`}</option>)}</select></label>
+      </div>
+      <p><b>Working days</b> <button type="button" className="link small" onClick={() => setWork([0, 1, 2, 3, 4, 5, 6])}>All</button> <button type="button" className="link small" onClick={() => setWork([0, 1, 2, 3, 4])}>Mon–Fri</button> <button type="button" className="link small" onClick={() => setWork([])}>None</button></p>
+      <div className="row">{DOW.map((d, i) => <label key={d} className="check"><input type="checkbox" checked={work.includes(i)} onChange={(e) => setWork(e.target.checked ? [...work, i] : work.filter((x) => x !== i))} /> {d}</label>)}</div>
+      <label className="check"><input type="checkbox" checked={restOthers} onChange={(e) => setRestOthers(e.target.checked)} /> Mark the unticked days as rest days</label>
+      <p className="muted small">Covers {dayLabel(days[0])} to {dayLabel(lastDay)}. Ticked days get {fmtTime(st)}–{fmtTime(en)}{restOthers ? ', unticked days become rest days' : ', unticked days are left as they are'}. Existing shifts on those days are replaced.</p>
       <Err>{err}</Err>
-      <button onClick={save} disabled={busy}>Apply</button>
+      <button onClick={save} disabled={busy || (!work.length && !restOthers)}>{busy ? 'Saving…' : 'Save schedule'}</button>
     </Modal>
   )
 }
