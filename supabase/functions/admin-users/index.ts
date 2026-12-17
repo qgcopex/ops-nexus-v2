@@ -12,6 +12,19 @@ const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
+// Accept the plain names people type in spreadsheets, e.g. "Operations Manager", "QA", "WF & Deployment".
+const key = (v: unknown) => String(v ?? '').trim().toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+const ROLE_ALIASES: Record<string, string> = {
+  agent: 'agent', agents: 'agent', employee: 'agent',
+  campaign_manager: 'campaign_manager', cm: 'campaign_manager', manager: 'campaign_manager', team_lead: 'campaign_manager', tl: 'campaign_manager', supervisor: 'campaign_manager',
+  ops_manager: 'ops_manager', operations_manager: 'ops_manager', operation_manager: 'ops_manager', om: 'ops_manager', ops_mgr: 'ops_manager',
+  support: 'support', executive: 'executive', exec: 'executive', admin: 'admin', administrator: 'admin',
+}
+const TEAM_ALIASES: Record<string, string> = {
+  qa: 'qa', quality: 'qa', quality_assurance: 'qa', hr: 'hr', human_resources: 'hr', training: 'training', trainer: 'training',
+  wfm: 'wfm', wf: 'wfm', workforce: 'wfm', workforce_management: 'wfm', wf_and_deployment: 'wfm', wfm_and_deployment: 'wfm', deployment: 'wfm',
+  it: 'it', information_technology: 'it', other: 'other', others: 'other',
+}
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
@@ -56,10 +69,10 @@ Deno.serve(async (req) => {
     const results = []
     for (const u of body.users ?? []) {
       const employee_id = String(u.employee_id ?? '').trim()
-      const role = String(u.role || 'agent').trim().toLowerCase().replace(/\s+/g, '_')
-      const support_team = u.support_team ? String(u.support_team).trim().toLowerCase() : null
+      const role = ROLE_ALIASES[key(u.role || 'agent')] ?? key(u.role)
+      const support_team = u.support_team ? (TEAM_ALIASES[key(u.support_team)] ?? key(u.support_team)) : null
       const campaign_id = u.campaign_id ?? campId(u.campaign)
-      if (!employee_id || !u.full_name || !ROLES.includes(role)) { results.push({ employee_id, ok: false, error: 'Missing Employee ID, name, or a valid role' }); continue }
+      if (!employee_id || !u.full_name || !ROLES.includes(role)) { results.push({ employee_id, ok: false, error: !employee_id || !u.full_name ? 'Missing Employee ID or name' : `Unknown role "${u.role}". Use Agent, Campaign Manager, Operations Manager, Support, Executive or Admin` }); continue }
       if (role === 'support' && !TEAMS.includes(support_team ?? '')) { results.push({ employee_id, ok: false, error: 'Support staff need a team: ' + TEAMS.join(', ') }); continue }
       if (u.campaign && !campaign_id) { results.push({ employee_id, ok: false, error: `Campaign "${u.campaign}" not found` }); continue }
       if (!(await canManage({ role, campaign_id }))) { results.push({ employee_id, ok: false, error: 'You can only add agents to your own campaigns' }); continue }
