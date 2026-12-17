@@ -11,6 +11,11 @@ const BLURB = {
   production: 'Daily claims, calls and tasks',
   dashboard: 'Output and utilization vs targets',
   escalations: 'Raise and track issues',
+  qa: 'Audits and quality scores',
+  errors: 'Internal and client-found errors',
+  scorecards: 'Monthly performance ratings',
+  leave: 'File and approve leave',
+  coaching: 'Coaching sessions and warnings',
 }
 
 export default function Home() {

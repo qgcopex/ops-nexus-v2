@@ -96,3 +96,7 @@ main { padding: 20px 24px; min-width: 0; }
 .login-card button[type=submit], .login-card button:not(.link) { width: 100%; padding: 10px; margin-top: 6px; }
 .stat { border-left: 4px solid var(--orange); }
 .section { margin-bottom: 16px; } .section h3 { margin-top: 0; } details summary { cursor: pointer; color: var(--muted); }
+.seg { display: inline-flex; gap: 0; } .seg button { padding: 4px 10px; border-radius: 0; } .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on.yes { background: var(--good); border-color: var(--good); } .seg button.on.no { background: var(--bad); border-color: var(--bad); } .seg button.on.na { background: var(--muted); border-color: var(--muted); }
+.section-row { background: var(--brand-2); font-weight: 700; }
+.respond { margin-top: 12px; border-left: 4px solid var(--orange); }

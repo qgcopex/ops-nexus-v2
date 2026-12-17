@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { supabase } from '../lib/supabase'
+
 // Small shared pieces used across tools.
 export function CampaignSelect({ campaigns, value, onChange, all = true }) {
   return (
@@ -21,6 +24,24 @@ export function Modal({ title, onClose, children }) {
         <div className="row between"><h3>{title}</h3><button className="link" onClick={onClose}>Close</button></div>
         {children}
       </div>
+    </div>
+  )
+}
+
+// Lets an agent acknowledge or dispute a record about them (QA audit, error, coaching).
+export function AgentResponse({ kind, record, onDone }) {
+  const [note, setNote] = useState('')
+  const [err, setErr] = useState('')
+  const send = async (answer) => {
+    setErr('')
+    const { error } = await supabase.rpc('respond_as_agent', { kind, rec_id: record.id, answer, note: note || null })
+    if (error) setErr(error.message); else onDone()
+  }
+  return (
+    <div className="card respond">
+      <label>Your comment (optional for acknowledge, needed for dispute)<textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      <div className="row"><button onClick={() => send('acknowledge')}>Acknowledge</button><button className="secondary" disabled={!note.trim()} onClick={() => send('dispute')}>Dispute</button></div>
+      <Err>{err}</Err>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 # OPS Nexus v2
 
-Trualliant's operations tools, rebuilt. Tier 1: Roster, Scheduling, Attendance, Production, Productivity dashboard, Escalations, plus an Admin console.
+Trualliant's operations tools, rebuilt. Tier 1: Roster, Scheduling, Attendance, Production, Productivity dashboard, Escalations. Tier 2: Quality audits, Error log, Scorecards, Leave, Coaching. Plus an Admin console with bulk import.
 
 ## How it fits together
 - **Website**: https://trualliant.opsnexus.workers.dev, React + Vite, hosted free on Cloudflare (build `npm run build`, output `dist`, settings in `wrangler.jsonc`).
@@ -22,6 +22,18 @@ Default matrix (Tier 1):
 | Production | own (logs own output) | edit | edit | view | view |
 | Productivity dashboard | own | view | view | view | view |
 | Escalations | own (raise + track) | edit | edit | edit | view |
+
+Tier 2:
+
+| Tool | Agent | Campaign Mgr / Ops Mgr | Support | Executive |
+|---|---|---|---|---|
+| Quality audits | own (acknowledge/dispute) | view | view (QA: edit) | view |
+| Error log | own (acknowledge/dispute) | edit | view (QA: edit) | view |
+| Scorecards | own | edit (weights) | view | view |
+| Leave | own (file/cancel) | edit (approve) | own (HR, WFM: edit) | view |
+| Coaching | own (acknowledge/dispute) | edit | hidden (QA, Training: edit; HR: view) | view |
+
+Approved leave automatically marks those working days "On leave" in Attendance.
 
 ## Adding later tiers
 1. Add a row to `tools` (key, label, tier) and rows to `role_tools`.

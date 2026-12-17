@@ -12,9 +12,15 @@ import Production from './pages/Production'
 import Dashboard from './pages/Dashboard'
 import Escalations from './pages/Escalations'
 import Admin from './pages/Admin'
+import Quality from './pages/Quality'
+import Errors from './pages/Errors'
+import Scorecards from './pages/Scorecards'
+import Leave from './pages/Leave'
+import Coaching from './pages/Coaching'
 
 // Each tool's page. A route only exists for people whose access level includes the tool.
-const PAGES = { roster: Roster, schedule: Schedule, attendance: Attendance, production: Production, dashboard: Dashboard, escalations: Escalations }
+const PAGES = { roster: Roster, schedule: Schedule, attendance: Attendance, production: Production, dashboard: Dashboard, escalations: Escalations,
+  qa: Quality, errors: Errors, scorecards: Scorecards, leave: Leave, coaching: Coaching }
 
 function Gate() {
   const { session, me, tools, error } = useAuth()
