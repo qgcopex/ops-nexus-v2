@@ -59,31 +59,75 @@ function Campaigns() {
 
 function Managers() {
   const [err, setErr] = useState('')
-  const { data, reload } = useLoad(async () => ({
+  const [mode, setMode] = useState('manager')          // 'manager': pick a manager, tick campaigns. 'campaign': pick a campaign, tick managers.
+  const [pick, setPick] = useState(''); const [q, setQ] = useState(''); const [q2, setQ2] = useState(''); const [role, setRole] = useState('')
+  const [busy, setBusy] = useState(false)
+  const { data, setData } = useLoad(async () => ({
     campaigns: must(await supabase.from('campaigns').select('id,name').eq('active', true).order('name')),
-    staff: must(await supabase.from('employees').select('id,full_name,role').in('role', ['campaign_manager', 'ops_manager']).order('full_name')),
+    staff: must(await supabase.from('employees').select('id,full_name,employee_id,role').in('role', ['campaign_manager', 'ops_manager']).not('status', 'in', '(resigned,terminated)').order('full_name')),
     links: must(await supabase.from('campaign_staff').select('*')),
   }), [])
-  const toggle = async (cid, emp, on) => {
-    setErr('')
-    try {
-      if (on) must(await supabase.from('campaign_staff').insert({ campaign_id: cid, employee_id: emp.id, duty: emp.role }))
-      else must(await supabase.from('campaign_staff').delete().eq('campaign_id', cid).eq('employee_id', emp.id))
-      reload()
-    } catch (e) { setErr(e.message) }
-  }
   if (!data) return null
   if (!data.staff.length) return <Empty>Add Campaign Managers or Operations Managers first (Roster, then Add people).</Empty>
   const has = (cid, eid) => data.links.some((l) => l.campaign_id === cid && l.employee_id === eid)
+  const set = async (pairs, on) => {               // pairs: [[campaign, manager]]
+    if (busy) return
+    setErr(''); setBusy(true)
+    const todo = pairs.filter(([c, m]) => has(c.id, m.id) !== on)
+    try {
+      if (on && todo.length) must(await supabase.from('campaign_staff').upsert(todo.map(([c, m]) => ({ campaign_id: c.id, employee_id: m.id, duty: m.role })), { onConflict: 'campaign_id,employee_id' }))
+      for (const [c, m] of on ? [] : todo) must(await supabase.from('campaign_staff').delete().eq('campaign_id', c.id).eq('employee_id', m.id))
+    } catch (e) { setErr(e.message) }
+    const links = must(await supabase.from('campaign_staff').select('*'))
+    setData((d) => ({ ...d, links })); setBusy(false)
+  }
+  const match = (t, s) => !s || t.toLowerCase().includes(s.toLowerCase())
+  const byMgr = mode === 'manager'
+  const left = byMgr
+    ? data.staff.filter((m) => (!role || m.role === role) && (match(m.full_name, q) || match(m.employee_id, q)))
+    : data.campaigns.filter((c) => match(c.name, q))
+  const sel = (byMgr ? data.staff : data.campaigns).find((x) => x.id === pick)
+  const right = !sel ? [] : byMgr ? data.campaigns.filter((c) => match(c.name, q2)) : data.staff.filter((m) => match(m.full_name, q2) || match(m.employee_id, q2))
+  const pair = (x) => (byMgr ? [x, sel] : [sel, x])
+  const count = (x) => data.links.filter((l) => (byMgr ? l.employee_id : l.campaign_id) === x.id).length
+  const names = (x) => data.links.filter((l) => (byMgr ? l.employee_id : l.campaign_id) === x.id)
+    .map((l) => (byMgr ? data.campaigns.find((c) => c.id === l.campaign_id)?.name : data.staff.find((m) => m.id === l.employee_id)?.full_name)).filter(Boolean)
   return (
     <div>
-      <p className="muted small">Tick the campaigns each manager covers. Managers only see and edit people and data in their ticked campaigns.</p>
+      <div className="row between">
+        <p className="muted small">Managers only see and edit people and data in the campaigns they're assigned to.</p>
+        <div className="row"><button className={byMgr ? '' : 'secondary'} onClick={() => { setMode('manager'); setPick(''); setQ(''); setQ2('') }}>By manager</button>
+          <button className={byMgr ? 'secondary' : ''} onClick={() => { setMode('campaign'); setPick(''); setQ(''); setQ2('') }}>By campaign</button></div>
+      </div>
       <Err>{err}</Err>
-      <div className="table-wrap"><table>
-        <thead><tr><th>Manager</th>{data.campaigns.map((c) => <th key={c.id}>{c.name}</th>)}</tr></thead>
-        <tbody>{data.staff.map((s) => <tr key={s.id}><td>{s.full_name}<div className="muted small">{ROLE_LABEL[s.role]}</div></td>
-          {data.campaigns.map((c) => <td key={c.id}><input type="checkbox" checked={has(c.id, s.id)} onChange={(e) => toggle(c.id, s, e.target.checked)} /></td>)}</tr>)}</tbody>
-      </table></div>
+      <div className="assign">
+        <div className="card assign-list">
+          <div className="row"><input placeholder={byMgr ? 'Search manager or ID' : 'Search campaign'} value={q} onChange={(e) => setQ(e.target.value)} />
+            {byMgr && <select value={role} onChange={(e) => setRole(e.target.value)}><option value="">All</option><option value="campaign_manager">Campaign Managers</option><option value="ops_manager">Ops Managers</option></select>}</div>
+          <div className="assign-scroll">{left.map((x) => (
+            <button key={x.id} className={`assign-item${pick === x.id ? ' on' : ''}`} onClick={() => { setPick(x.id); setQ2('') }}>
+              <span><b>{byMgr ? x.full_name : x.name}</b>{byMgr && <span className="muted small"> · {ROLE_LABEL[x.role]}</span>}</span>
+              <span className={count(x) ? 'badge approved' : 'badge'}>{count(x)}</span>
+            </button>))}
+            {!left.length && <p className="muted small">No matches.</p>}</div>
+        </div>
+        <div className="card assign-detail">
+          {!sel ? <p className="muted">{byMgr ? 'Pick a manager on the left to tick their campaigns.' : 'Pick a campaign on the left to tick its managers.'}</p> : (
+            <>
+              <h3>{byMgr ? sel.full_name : sel.name}</h3>
+              <p className="muted small">{names(sel).length ? `Assigned: ${names(sel).join(', ')}` : 'Nothing assigned yet.'}</p>
+              <div className="row"><input placeholder={byMgr ? 'Search campaign' : 'Search manager'} value={q2} onChange={(e) => setQ2(e.target.value)} />
+                <button className="link" onClick={() => set(right.map(pair), true)}>Tick all shown</button>
+                <button className="link" onClick={() => set(right.map(pair), false)}>Untick all shown</button></div>
+              <div className="assign-scroll checks">{right.map((x) => {
+                const [c, m] = pair(x)
+                return <label key={x.id} className="check"><input type="checkbox" checked={has(c.id, m.id)} onChange={(e) => set([[c, m]], e.target.checked)} />
+                  {byMgr ? x.name : <>{x.full_name} <span className="muted small">· {ROLE_LABEL[x.role]}</span></>}</label>
+              })}</div>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

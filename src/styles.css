@@ -154,3 +154,13 @@ main { padding: 20px 24px; min-width: 0; }
   .modal-bg, .modal { position: static !important; overflow: visible !important; max-height: none !important; background: none !important; }
   .doc-section { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Manager assignments */
+.assign { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 16px; align-items: start; }
+.assign-scroll { max-height: 60vh; overflow: auto; margin-top: 8px; }
+.assign-item { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; background: none; color: inherit; border: 0; border-bottom: 1px solid #eef2f7; border-radius: 0; padding: 9px 8px; font-weight: 400; }
+.assign-item:hover { background: #f4f6fb; }
+.assign-item.on { background: #fff4eb; box-shadow: inset 3px 0 0 #FC6500; }
+.assign-scroll.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; }
+.assign-scroll.checks .check { padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+@media (max-width: 800px) { .assign { grid-template-columns: 1fr; } }
