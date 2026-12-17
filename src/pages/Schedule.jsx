@@ -3,7 +3,7 @@ import { useAuth } from '../lib/auth'
 import { supabase, must } from '../lib/supabase'
 import { useLoad } from '../lib/useLoad'
 import { loadScope, ACTIVE } from '../lib/scope'
-import { today, addDays, weekStart, dayLabel, fmtTime } from '../lib/format'
+import { today, addDays, weekStart, dayLabel, fmtTime, roleText } from '../lib/format'
 import { CampaignSelect, Err, Empty, Modal } from '../components/ui'
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -15,7 +15,7 @@ export default function Schedule() {
   const own = access('schedule') === 'own'
   const [start, setStart] = useState(weekStart(today()))
   const days = [...Array(7)].map((_, i) => addDays(start, i))
-  const [camp, setCamp] = useState('')
+  const [camp, setCamp] = useState(''); const [mgr, setMgr] = useState(''); const [role, setRole] = useState(''); const [q, setQ] = useState('')
   const [selected, setSelected] = useState([])
   const [cell, setCell] = useState(null)
   const [bulk, setBulk] = useState(false)
@@ -25,7 +25,23 @@ export default function Schedule() {
   const { data: shifts, error, reload } = useLoad(async () =>
     supabase.from('shifts').select('*').gte('work_date', days[0]).lte('work_date', days[6]).then(must), [start])
 
-  const people = useMemo(() => own ? [me] : (scope.data?.people || []).filter((p) => p.role === 'agent' && ACTIVE.includes(p.status) && (!camp || p.campaign_id === camp)), [scope.data, camp, own, me])
+  // Campaigns a person belongs to: their home campaign, plus campaigns they manage.
+  const campsOf = useMemo(() => {
+    const m = {}
+    for (const p of scope.data?.people || []) m[p.id] = new Set(p.campaign_id ? [p.campaign_id] : [])
+    for (const l of scope.data?.staff || []) (m[l.employee_id] ||= new Set()).add(l.campaign_id)
+    return m
+  }, [scope.data])
+  const managers = useMemo(() => (scope.data?.people || []).filter((p) => ['campaign_manager', 'ops_manager'].includes(p.role) && ACTIVE.includes(p.status)), [scope.data])
+  const people = useMemo(() => {
+    if (own) return [me]
+    const mgrCamps = mgr ? campsOf[mgr] || new Set() : null
+    return (scope.data?.people || []).filter((p) => p.role !== 'admin' && ACTIVE.includes(p.status)
+      && (!role || p.role === role)
+      && (!camp || campsOf[p.id]?.has(camp))
+      && (!mgrCamps || p.id === mgr || [...(campsOf[p.id] || [])].some((c) => mgrCamps.has(c)))
+      && (!q || p.full_name.toLowerCase().includes(q.toLowerCase()) || p.employee_id.toLowerCase().includes(q.toLowerCase())))
+  }, [scope.data, camp, mgr, role, q, own, me, campsOf])
   const map = useMemo(() => Object.fromEntries((shifts || []).map((s) => [`${s.employee_id}|${s.work_date}`, s])), [shifts])
 
   const copyLastWeek = async () => {
@@ -50,11 +66,14 @@ export default function Schedule() {
       <Err>{error || scope.error || err}</Err>
       {!own && <div className="filters">
         <CampaignSelect campaigns={scope.data?.campaigns || []} value={camp} onChange={(v) => { setCamp(v); setSelected([]) }} />
+        <select value={mgr} onChange={(e) => { setMgr(e.target.value); setSelected([]) }}><option value="">All managers</option>{managers.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}</select>
+        <select value={role} onChange={(e) => { setRole(e.target.value); setSelected([]) }}><option value="">All roles</option><option value="agent">Agents</option><option value="campaign_manager">Campaign Managers</option><option value="ops_manager">Operations Managers</option><option value="support">Support</option><option value="executive">Executives</option></select>
+        <input placeholder="Search name or ID" value={q} onChange={(e) => setQ(e.target.value)} />
         {canEdit && <><button onClick={() => setBulk(true)} disabled={!selected.length}>Set week for {selected.length || ''} selected</button>
           <button className="secondary" onClick={copyLastWeek} disabled={!people.length}>Copy last week</button></>}
       </div>}
       {canEdit && <p className="muted small">Click a cell to set one day, or tick people and use "Set week" to apply a shift pattern with rest days.</p>}
-      {!people.length ? <Empty>No people to show.</Empty> : (
+      {!people.length ? <Empty>{scope.data && !own ? 'No one matches these filters. Agents show under a campaign once their Campaign is set (Roster or the People import); managers show under the campaigns they are assigned to.' : 'No people to show.'}</Empty> : (
         <div className="table-wrap"><table className="sched">
           <thead><tr>
             {canEdit && <th><input type="checkbox" checked={selected.length === people.length} onChange={(e) => setSelected(e.target.checked ? people.map((p) => p.id) : [])} /></th>}
@@ -62,7 +81,7 @@ export default function Schedule() {
           <tbody>{people.map((p) => (
             <tr key={p.id}>
               {canEdit && <td><input type="checkbox" checked={selected.includes(p.id)} onChange={(e) => setSelected(e.target.checked ? [...selected, p.id] : selected.filter((x) => x !== p.id))} /></td>}
-              <td>{p.full_name}</td>
+              <td>{p.full_name}{!own && p.role !== 'agent' && <div className="muted small">{roleText(p)}</div>}</td>
               {days.map((d) => { const s = map[`${p.id}|${d}`]; return (
                 <td key={d} className={`${s?.is_rest_day ? 'rd' : ''} ${canEdit ? 'click' : ''}`} onClick={() => canEdit && setCell({ person: p, date: d, shift: s })}>{cellText(s) || (canEdit ? <span className="muted">+</span> : '')}</td>
               ) })}
