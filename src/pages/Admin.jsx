@@ -4,15 +4,17 @@ import { useLoad } from '../lib/useLoad'
 import { byId } from '../lib/scope'
 import { ROLE_LABEL, TEAM_LABEL, roleText, fmtDateTime } from '../lib/format'
 import { Err, Empty } from '../components/ui'
+import BulkImport from './BulkImport'
 
-const TABS = { campaigns: 'Accounts & campaigns', managers: 'Manager assignments', access: 'Access levels', tools: 'Tool visibility', audit: 'Activity log' }
+const TABS = { bulk: 'Bulk import', campaigns: 'Accounts & campaigns', managers: 'Manager assignments', access: 'Access levels', tools: 'Tool visibility', audit: 'Activity log' }
 
 export default function Admin() {
-  const [tab, setTab] = useState('campaigns')
+  const [tab, setTab] = useState('bulk')
   return (
     <div>
       <h1>Admin console</h1>
       <div className="row tabs">{Object.entries(TABS).map(([k, v]) => <button key={k} className={tab === k ? '' : 'secondary'} onClick={() => setTab(k)}>{v}</button>)}</div>
+      {tab === 'bulk' && <BulkImport />}
       {tab === 'campaigns' && <Campaigns />}
       {tab === 'managers' && <Managers />}
       {tab === 'access' && <AccessLevels />}

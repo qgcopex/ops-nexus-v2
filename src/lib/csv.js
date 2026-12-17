@@ -1,5 +1,6 @@
 // Minimal CSV parser (handles quotes, commas and newlines inside quotes).
 export function parseCsv(text) {
+  text = text.replace(/^\uFEFF/, "")   // Excel adds this to UTF-8 CSVs
   const rows = []; let row = []; let cell = ''; let q = false
   for (let i = 0; i < text.length; i++) {
     const c = text[i]
