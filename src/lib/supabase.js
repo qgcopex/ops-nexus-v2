@@ -1,8 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 
 // Both values are public by design: access is enforced by database rules (row level security).
-const url = import.meta.env.VITE_SUPABASE_URL || 'https://dkdrrbvwdyvspgfyjzmh.supabase.co'
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_XMoskc0Z32Dn3TJSutL03Q_f5_Yg6Il'
+const url = import.meta.env.VITE_SUPABASE_URL || 'https://qdzyqcmjtgiihvfkiqhk.supabase.co'
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_cwmxG0njA-ZskTf9cXGTZQ_gZhA48S-'
 
 export const supabase = createClient(url, key)
 
