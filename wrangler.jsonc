@@ -1,7 +1,7 @@
 // Cloudflare deploy settings: serve the built app (dist/) as static assets,
 // sending unknown paths to index.html so in-app links work on refresh.
 {
-  "name": "ops-nexus-v2",
+  "name": "trualliantopsnexus",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
