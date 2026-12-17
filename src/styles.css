@@ -128,6 +128,7 @@ main { padding: 20px 24px; min-width: 0; }
 .doc-sig-img img { max-height: 66px; max-width: 100%; }
 .doc-sig span { font-size: 12px; }
 @media (max-width: 700px) { .doc { padding: 16px; } .doc-grid, .doc-sigs { grid-template-columns: 1fr; } }
+@page { margin: 14mm; }
 @media print {
   body * { visibility: hidden !important; }
   .doc, .doc * { visibility: visible !important; }

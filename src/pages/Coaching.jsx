@@ -13,6 +13,7 @@ const CKIND = { coaching: '', recognition: 'approved', verbal_warning: 'medium',
 export const CSTEP = { draft: 'Draft · coach to sign', pending_employee: 'Waiting for employee', pending_validation: 'Waiting for Ops Manager', closed: 'Closed' }
 const STEPKIND = { draft: '', pending_employee: 'submitted', pending_validation: 'open', closed: 'approved' }
 const AREAS = ['Performance', 'Quality', 'Attendance', 'ZTP', 'Behavior', 'Process / SOP', 'Other']
+const longDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '')
 const fmtStamp = (t) => (t ? new Date(t).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }) : '')
 
 export default function Coaching() {
@@ -201,14 +202,14 @@ export function CoachingDocument({ r, me, camps, people }) {
       <div className="doc-grid">
         <Field label="Employee name">{e.full_name}</Field><Field label="Employee ID">{e.employee_id}</Field>
         <Field label="Position">{e.position || (e.role ? roleText(e) : '')}</Field><Field label="Campaign">{e.campaign || camps[r.campaign_id]?.name}</Field>
-        <Field label="Account">{e.account}</Field><Field label="Hire date">{e.hire_date ? dayLabel(e.hire_date) : ''}</Field>
+        <Field label="Account">{e.account}</Field><Field label="Hire date">{longDate(e.hire_date)}</Field>
       </div>
       <h4 className="doc-section">Coaching details</h4>
       <div className="doc-grid">
-        <Field label="Session date">{dayLabel(r.session_date)}</Field><Field label="Type">{CTYPE[r.type]}</Field>
+        <Field label="Session date">{longDate(r.session_date)}</Field><Field label="Type">{CTYPE[r.type]}</Field>
         <Field label="Area">{r.related_metric}</Field><Field label="PIP">{r.is_pip ? 'Yes, Performance Improvement Plan' : 'No'}</Field>
         <Field label="Topic">{r.topic}</Field><Field label="Coach">{r.coach_name || people[r.coach_id]?.full_name || (r.coach_id === me.id ? me.full_name : '')}</Field>
-        <Field label="Target date">{r.target_date ? dayLabel(r.target_date) : ''}</Field><Field label="Follow-up date">{r.follow_up_date ? dayLabel(r.follow_up_date) : ''}</Field>
+        <Field label="Target date">{longDate(r.target_date)}</Field><Field label="Follow-up date">{longDate(r.follow_up_date)}</Field>
       </div>
       <Block title="Successes" text={r.successes} />
       <Block title="Opportunities" text={r.opportunities} />
