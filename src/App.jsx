@@ -20,7 +20,7 @@ function Gate() {
   const { session, me, tools, error } = useAuth()
   if (session === undefined) return <div className="center muted">Loading…</div>
   if (!session) return <Login />
-  if (!me) return <div className="center"><div className="card narrow"><p>{error || 'Loading…'}</p><SignOut /></div></div>
+  if (!me) return <div className="center login-bg"><div className="card narrow login-card"><p>{error || 'Loading…'}</p><SignOut /></div></div>
   if (me.must_change_password) return <ChangePassword first />
   return (
     <Routes>

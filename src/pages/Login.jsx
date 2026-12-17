@@ -13,10 +13,11 @@ export default function Login() {
     setBusy(false)
   }
   return (
-    <div className="center">
-      <form className="card narrow" onSubmit={submit}>
-        <h1 className="brand">OPS Nexus</h1>
-        <p className="muted">Trualliant operations tools</p>
+    <div className="center login-bg">
+      <form className="card narrow login-card" onSubmit={submit}>
+        <img className="logo" src="/logo-full.png" alt="Trualliant" />
+        <p className="app-name">OPS <span>NEXUS</span></p>
+        <p className="muted small">Operations tools</p>
         <label>Employee ID<input value={id} onChange={(e) => setId(e.target.value)} autoFocus required autoComplete="username" /></label>
         <label>Password or one-time PIN<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="current-password" /></label>
         {err && <p className="error">{err}</p>}

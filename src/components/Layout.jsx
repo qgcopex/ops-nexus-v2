@@ -10,7 +10,7 @@ export default function Layout() {
   return (
     <div className="shell">
       <aside className={open ? 'open' : ''}>
-        <div className="brand">OPS Nexus</div>
+        <div className="brand"><img src="/logo-mark.png" alt="" /><div>OPS NEXUS<small>TRUALLIANT</small></div></div>
         <nav onClick={() => setOpen(false)}>
           <NavLink to="/" end>Home</NavLink>
           {tools.map((t) => <NavLink key={t.key} to={`/${t.key}`}>{t.label}</NavLink>)}

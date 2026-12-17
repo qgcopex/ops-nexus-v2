@@ -18,7 +18,8 @@ export default function ChangePassword({ first }) {
     if (first) await reload(); else setMsg('Password updated.')
   }
   const form = (
-    <form className="card narrow" onSubmit={submit}>
+    <form className={first ? 'card narrow login-card' : 'card narrow'} onSubmit={submit}>
+      {first && <img className="logo" src="/logo-full.png" alt="Trualliant" />}
       <h2>{first ? 'Set your password' : 'Change password'}</h2>
       {first && <p className="muted">Welcome to OPS Nexus. Replace your one-time PIN with a password only you know.</p>}
       <label>New password<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" required /></label>
@@ -28,5 +29,5 @@ export default function ChangePassword({ first }) {
       {first && <button type="button" className="link" onClick={() => supabase.auth.signOut()}>Sign out</button>}
     </form>
   )
-  return first ? <div className="center">{form}</div> : form
+  return first ? <div className="center login-bg">{form}</div> : form
 }
