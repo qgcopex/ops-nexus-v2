@@ -60,13 +60,17 @@ async function importCampaigns(rows) {
 async function importPeople(rows, setPins) {
   const out = []; const pins = []
   for (let i = 0; i < rows.length; i += 25) {         // send in batches so large files don't time out
-    const r = await adminUsers({ action: 'create', users: rows.slice(i, i + 25) })
-    r.results.forEach((x, j) => {
-      out.push({ row: i + j + 2, result: `${x.employee_id || '(no ID)'}: ${x.ok ? 'login created' : x.error}`, bad: !x.ok })
-      if (x.ok) pins.push({ employee_id: x.employee_id, full_name: x.full_name, pin: x.pin })
-    })
+    try {
+      const r = await adminUsers({ action: 'create', users: rows.slice(i, i + 25) })
+      r.results.forEach((x, j) => {
+        out.push({ row: i + j + 2, result: `${x.employee_id || '(no ID)'}: ${x.ok ? 'login created' : x.error}`, bad: !x.ok })
+        if (x.ok) pins.push({ employee_id: x.employee_id, full_name: x.full_name, pin: x.pin })
+      })
+    } catch (e) {
+      out.push({ row: `${i + 2}–${Math.min(i + 26, rows.length + 1)}`, result: `This batch didn't finish (${e.message}). Upload these rows again.`, bad: true })
+    }
+    setPins([...pins])                                  // keep the PINs even if a later batch fails
   }
-  setPins(pins)
   return out
 }
 
@@ -89,6 +93,7 @@ export default function BulkImport() {
     <div>
       <p className="muted small">Do these in order. Download a template, fill it in Excel or Google Sheets, save as CSV, then upload. Rows that fail are listed so you can fix and re-upload just those.</p>
       {Object.keys(KINDS).map((k) => <Section key={k} kind={k} />)}
+      <PendingPins />
     </div>
   )
 }
@@ -128,6 +133,61 @@ function Section({ kind }) {
           </details>
         </div>
       )}
+    </div>
+  )
+}
+
+// People who haven't set their own password yet: give them new one-time PINs and download the list.
+function PendingPins() {
+  const [list, setList] = useState(null); const [role, setRole] = useState(''); const [sel, setSel] = useState(new Set())
+  const [pins, setPins] = useState([]); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  const load = async () => {
+    setErr('')
+    try {
+      const rows = must(await supabase.from('employees').select('id,employee_id,full_name,role,status').eq('must_change_password', true).not('status', 'in', '(resigned,terminated)').order('full_name'))
+      setList(rows); setSel(new Set(rows.map((r) => r.id)))
+    } catch (e) { setErr(e.message) }
+  }
+  const shown = (list || []).filter((r) => !role || r.role === role)
+  const picked = shown.filter((r) => sel.has(r.id))
+  const toggle = (id) => { const n = new Set(sel); n.has(id) ? n.delete(id) : n.add(id); setSel(n) }
+  const run = async () => {
+    if (!window.confirm(`Create new one-time PINs for ${picked.length} people? Any PIN they were given before will stop working.`)) return
+    setBusy(true); setErr(''); const out = []
+    try {
+      for (let i = 0; i < picked.length; i += 25) {
+        const r = await adminUsers({ action: 'reset_pins', employee_ids: picked.slice(i, i + 25).map((p) => p.id) })
+        r.results.filter((x) => x.ok).forEach((x) => out.push({ employee_id: x.employee_id, full_name: x.full_name, pin: x.pin }))
+        setPins([...out])
+      }
+      if (out.length) downloadCsv('one-time-pins.csv', out)
+    } catch (e) { setErr(e.message) }
+    setBusy(false)
+  }
+  return (
+    <div className="card section">
+      <h3>One-time PINs for people who haven't signed in</h3>
+      <p className="muted small">PINs are never stored, so they can't be shown again. This makes new PINs for the people you tick and downloads them. Anyone who already set their own password is not listed.</p>
+      {!list ? <button className="secondary" onClick={load}>Show who hasn't signed in yet</button> : (
+        <>
+          <div className="row">
+            <select value={role} onChange={(e) => setRole(e.target.value)}><option value="">All roles</option>{[...new Set(list.map((r) => r.role))].map((r) => <option key={r} value={r}>{r.replace('_', ' ')}</option>)}</select>
+            <button className="link" onClick={() => setSel(new Set([...sel, ...shown.map((r) => r.id)]))}>Tick all</button>
+            <button className="link" onClick={() => { const n = new Set(sel); shown.forEach((r) => n.delete(r.id)); setSel(n) }}>Untick all</button>
+            <span className="muted small">{picked.length} of {shown.length} ticked</span>
+          </div>
+          {!shown.length ? <p className="muted">Everyone has signed in and set a password.</p> : (
+            <div className="table-wrap" style={{ maxHeight: 320, overflow: 'auto' }}><table><tbody>
+              {shown.map((r) => <tr key={r.id}><td><input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} /></td><td>{r.employee_id}</td><td>{r.full_name}</td><td className="muted small">{r.role.replace('_', ' ')}</td></tr>)}
+            </tbody></table></div>
+          )}
+          <div className="row">
+            <button onClick={run} disabled={busy || !picked.length}>{busy ? `Working… ${pins.length} done` : `Create new PINs and download (${picked.length})`}</button>
+            {pins.length > 0 && !busy && <button className="secondary" onClick={() => downloadCsv('one-time-pins.csv', pins)}>Download again</button>}
+          </div>
+        </>
+      )}
+      <Err>{err}</Err>
     </div>
   )
 }

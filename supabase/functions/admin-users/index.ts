@@ -95,6 +95,31 @@ Deno.serve(async (req) => {
     return json({ results })
   }
 
+  // New one-time PINs for many people at once (Admin only). body.employee_ids: [uuid]
+  if (body.action === 'reset_pins') {
+    if (!isAdmin) return json({ error: 'Admins only' }, 403)
+    const ids = (body.employee_ids ?? []).slice(0, 200)
+    const { data: list } = await svc.from('employees').select('id,user_id,employee_id,full_name,status').in('id', ids)
+    const results = []
+    for (const e of list ?? []) {
+      if (['resigned', 'terminated'].includes(e.status)) { results.push({ employee_id: e.employee_id, ok: false, error: 'Resigned or terminated' }); continue }
+      const pin = makePin()
+      let uid = e.user_id
+      if (uid) {
+        const { error } = await svc.auth.admin.updateUserById(uid, { password: pin, ban_duration: 'none' })
+        if (error) { results.push({ employee_id: e.employee_id, ok: false, error: error.message }); continue }
+      } else {
+        const { data: created, error } = await svc.auth.admin.createUser({ email: `${e.employee_id.toLowerCase()}@${LOGIN_DOMAIN}`, password: pin, email_confirm: true })
+        if (error) { results.push({ employee_id: e.employee_id, ok: false, error: error.message }); continue }
+        uid = created.user.id
+      }
+      await svc.from('employees').update({ user_id: uid, must_change_password: true }).eq('id', e.id)
+      await audit('reset_pin', e.id)
+      results.push({ employee_id: e.employee_id, full_name: e.full_name, ok: true, pin })
+    }
+    return json({ results })
+  }
+
   // Everything below acts on one existing employee.
   const { data: emp } = await svc.from('employees').select('id,user_id,role,campaign_id,employee_id,status').eq('id', body.employee_id ?? '').maybeSingle()
   if (!emp) return json({ error: 'Employee not found' }, 404)
