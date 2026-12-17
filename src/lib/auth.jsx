@@ -9,6 +9,7 @@ export function AuthProvider({ children }) {
   const [me, setMe] = useState(null)
   const [tools, setTools] = useState([])
   const [error, setError] = useState('')
+  const [tasks, setTasks] = useState({})
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -26,8 +27,16 @@ export function AuthProvider({ children }) {
   }, [session])
   useEffect(() => { load() }, [load])
 
+  // Coaching logs waiting on the signed-in person: drafts to sign, logs to sign as employee, logs to validate.
+  const loadTasks = useCallback(async () => {
+    if (!session) { setTasks({}); return }
+    const { data } = await supabase.rpc('my_coaching_tasks')
+    setTasks(Object.fromEntries((data || []).map((r) => [r.step, Number(r.n)])))
+  }, [session])
+  useEffect(() => { loadTasks() }, [loadTasks])
+
   const access = (key) => (me?.role === 'admin' ? 'edit' : tools.find((t) => t.key === key)?.access)
-  return <AuthCtx.Provider value={{ session, me, tools, access, error, reload: load }}>{children}</AuthCtx.Provider>
+  return <AuthCtx.Provider value={{ session, me, tools, access, error, reload: load, tasks, loadTasks }}>{children}</AuthCtx.Provider>
 }
 
 export const useAuth = () => useContext(AuthCtx)

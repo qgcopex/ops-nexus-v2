@@ -17,10 +17,10 @@ export function Badge({ kind, children }) { return <span className={`badge ${kin
 
 export function Empty({ children }) { return <p className="muted empty">{children}</p> }
 
-export function Modal({ title, onClose, children }) {
+export function Modal({ title, onClose, children, wide }) {
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="card modal">
+      <div className={`card modal${wide ? ' wide' : ''}`}>
         <div className="row between"><h3>{title}</h3><button className="link" onClick={onClose}>Close</button></div>
         {children}
       </div>

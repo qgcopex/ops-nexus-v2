@@ -19,7 +19,7 @@ const BLURB = {
 }
 
 export default function Home() {
-  const { me, tools } = useAuth()
+  const { me, tools, tasks } = useAuth()
   const d = today()
   const { data } = useLoad(async () => {
     const [shifts, esc] = await Promise.all([
@@ -32,6 +32,16 @@ export default function Home() {
     <div>
       <h1>Hi, {me.full_name.split(' ')[0]}</h1>
       <p className="muted">{dayLabel(d)}</p>
+      {(tasks.sign > 0 || tasks.validate > 0 || tasks.draft > 0) && (
+        <div className="card action-card">
+          <h3>Waiting for you</h3>
+          <ul>
+            {tasks.sign > 0 && <li><Link to="/coaching">{tasks.sign} coaching log{tasks.sign > 1 ? 's' : ''} to review, commit to and sign</Link></li>}
+            {tasks.validate > 0 && <li><Link to="/coaching">{tasks.validate} coaching log{tasks.validate > 1 ? 's' : ''} to validate, sign and close</Link></li>}
+            {tasks.draft > 0 && <li><Link to="/coaching">{tasks.draft} coaching draft{tasks.draft > 1 ? 's' : ''} to sign and send</Link></li>}
+          </ul>
+        </div>
+      )}
       <div className="grid2">
         <div className="card">
           <h3>My next 7 days</h3>

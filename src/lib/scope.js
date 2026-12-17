@@ -16,7 +16,7 @@ export async function loadScope() {
     const mine = new Set(staff.filter((s) => s.employee_id === me.id).map((s) => s.campaign_id))
     list = campaigns.filter((c) => mine.has(c.id))
   }
-  return { campaigns: list, allCampaigns: campaigns, teams, people }
+  return { campaigns: list, allCampaigns: campaigns, teams, people, staff }
 }
 
 export const byId = (list) => Object.fromEntries((list || []).map((x) => [x.id, x]))

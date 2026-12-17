@@ -100,3 +100,38 @@ main { padding: 20px 24px; min-width: 0; }
 .seg button.on.yes { background: var(--good); border-color: var(--good); } .seg button.on.no { background: var(--bad); border-color: var(--bad); } .seg button.on.na { background: var(--muted); border-color: var(--muted); }
 .section-row { background: var(--brand-2); font-weight: 700; }
 .respond { margin-top: 12px; border-left: 4px solid var(--orange); }
+
+/* Coaching document and signing */
+.modal.wide { max-width: 900px; }
+.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
+.check input { width: auto; }
+.notice { background: #fff4eb; border: 1px solid #ffd2b0; border-radius: 8px; padding: 10px 14px; }
+.strong-orange { color: #FC6500; font-weight: 700; }
+.nav-badge { background: #FC6500; color: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 1px 7px; margin-left: 8px; }
+.action-card { border-left: 4px solid #FC6500; margin-bottom: 16px; }
+.action-card ul { margin: 0; padding-left: 18px; }
+.sigpad canvas { width: 100%; height: 140px; border: 1px dashed #94a3b8; border-radius: 8px; background: #fff; touch-action: none; cursor: crosshair; display: block; }
+.sign-step { margin-top: 16px; border-top: 3px solid #FC6500; }
+.doc { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 28px 32px; margin: 12px 0; color: #0E1D41; }
+.doc-head { display: flex; align-items: center; gap: 20px; border-bottom: 3px solid #FC6500; padding-bottom: 14px; margin-bottom: 8px; }
+.doc-head img { height: 64px; }
+.doc-head h2 { margin: 0; font-size: 20px; }
+.doc-section { background: #0E1D41; color: #fff; padding: 6px 10px; border-radius: 4px; margin: 18px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.doc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; }
+.doc-field { display: flex; flex-direction: column; border-bottom: 1px solid #eef2f7; padding: 4px 0; }
+.doc-field span { font-size: 11px; color: #64748b; text-transform: uppercase; }
+.doc section h4 { margin: 16px 0 4px; color: #0E1D41; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px; }
+.doc section p { margin: 0; }
+.doc-sigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 6px; }
+.doc-sig { display: flex; flex-direction: column; gap: 2px; }
+.doc-sig-img { height: 70px; border-bottom: 1px solid #0E1D41; display: flex; align-items: flex-end; }
+.doc-sig-img img { max-height: 66px; max-width: 100%; }
+.doc-sig span { font-size: 12px; }
+@media (max-width: 700px) { .doc { padding: 16px; } .doc-grid, .doc-sigs { grid-template-columns: 1fr; } }
+@media print {
+  body * { visibility: hidden !important; }
+  .doc, .doc * { visibility: visible !important; }
+  .doc { position: absolute; left: 0; top: 0; width: 100%; border: 0; margin: 0; padding: 0; }
+  .modal-bg, .modal { position: static !important; overflow: visible !important; max-height: none !important; background: none !important; }
+  .doc-section { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
