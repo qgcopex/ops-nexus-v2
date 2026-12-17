@@ -3,7 +3,7 @@
 Trualliant's operations tools, rebuilt. Tier 1: Roster, Scheduling, Attendance, Production, Productivity dashboard, Escalations, plus an Admin console.
 
 ## How it fits together
-- **Website**: React + Vite, hosted free on Cloudflare (build `npm run build`, output `dist`, settings in `wrangler.jsonc`).
+- **Website**: https://trualliant.opsnexus.workers.dev, React + Vite, hosted free on Cloudflare (build `npm run build`, output `dist`, settings in `wrangler.jsonc`).
 - **Database and logins**: Supabase project `ops-nexus-v2` (Singapore). Access rules live in the database (row level security), so a page can never show data a person isn't allowed to see.
 - **Login**: everyone signs in with their **Employee ID**. New people get a one-time PIN and set their own password at first sign-in. Behind the scenes the ID maps to `<id>@opsnexus.local`, an address that never receives mail.
 
