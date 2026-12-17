@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { supabase, must } from '../lib/supabase'
 import { useLoad } from '../lib/useLoad'
-import { today, addDays, dayLabel, fmtTime } from '../lib/format'
+import { today, addDays, dayLabel, fmtTime, firstName } from '../lib/format'
 
 const BLURB = {
   roster: 'People, campaigns, teams and status',
@@ -30,7 +30,7 @@ export default function Home() {
   }, [me.id, d])
   return (
     <div>
-      <h1>Hi, {me.full_name.split(' ')[0]}</h1>
+      <h1>Hi, {firstName(me.full_name)}</h1>
       <p className="muted">{dayLabel(d)}</p>
       {(tasks.sign > 0 || tasks.validate > 0 || tasks.draft > 0) && (
         <div className="card action-card">

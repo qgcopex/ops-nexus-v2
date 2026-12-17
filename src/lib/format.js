@@ -15,3 +15,10 @@ export const ROLE_LABEL = {
 export const TEAM_LABEL = { qa: 'QA', hr: 'HR', training: 'Training', wfm: 'WF & Deployment', it: 'IT', other: 'Other' }
 export const STATUS_LABEL = { active: 'Active', training: 'In training', on_leave: 'On leave', suspended: 'Suspended', resigned: 'Resigned', terminated: 'Terminated' }
 export const roleText = (e) => e.role === 'support' ? `Support · ${TEAM_LABEL[e.support_team] || ''}` : ROLE_LABEL[e.role]
+
+// First name for greetings. Handles "LASTNAME, FIRSTNAME MIDDLENAME" (HR masterlist format) and "First Last".
+export function firstName(full) {
+  const s = (full || '').trim(); if (!s) return ''
+  const first = (s.includes(',') ? s.split(',')[1] : s).trim().split(/\s+/)[0] || s
+  return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase()
+}
