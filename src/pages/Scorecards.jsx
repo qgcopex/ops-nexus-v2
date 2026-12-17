@@ -33,7 +33,7 @@ export default function Scorecards() {
     ])
     return { prod, qa, att, errs, weights: byId(w.map((x) => ({ ...x, id: x.campaign_id }))) }
   }, [month, own])
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.campaigns)
+  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns)
 
   const rows = useMemo(() => {
     if (!data || !scope.data) return []

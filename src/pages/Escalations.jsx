@@ -20,7 +20,7 @@ export default function Escalations() {
   const [open, setOpen] = useState(null)
   const [adding, setAdding] = useState(false)
   const { data, error, reload } = useLoad(() => supabase.from('escalations').select('*').order('created_at', { ascending: false }).limit(500).then(must), [])
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.campaigns)
+  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns)
   const rows = useMemo(() => (data || []).filter((e) =>
     (status === 'all' || (status === 'active' ? ['open', 'in_progress'].includes(e.status) : e.status === status)) &&
     (!camp || e.campaign_id === camp) && (!sev || e.severity === sev)), [data, status, camp, sev])

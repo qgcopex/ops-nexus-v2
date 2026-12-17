@@ -28,7 +28,7 @@ export default function Dashboard() {
     return { prod, att }
   }, [from, to, own])
 
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.campaigns)
+  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns)
   const inCamp = (empId) => !camp || people[empId]?.campaign_id === camp
 
   const view = useMemo(() => {

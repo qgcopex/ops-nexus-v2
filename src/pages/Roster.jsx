@@ -25,7 +25,7 @@ export default function Roster() {
   const [teamsOpen, setTeamsOpen] = useState(false)
   const [pins, setPins] = useState(null)
 
-  const camps = byId(data?.campaigns); const teams = byId(data?.teams); const peopleById = byId(data?.people)
+  const camps = byId(data?.allCampaigns); const teams = byId(data?.teams); const peopleById = byId(data?.people)
   const rows = useMemo(() => (data?.people || []).filter((p) =>
     (!camp || p.campaign_id === camp) &&
     (status === 'all' || (status === 'current' ? ACTIVE.includes(p.status) : p.status === status)) &&

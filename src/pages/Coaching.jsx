@@ -19,7 +19,7 @@ export default function Coaching() {
   const [camp, setCamp] = useState(''); const [type, setType] = useState(''); const [q, setQ] = useState('')
   const [open, setOpen] = useState(null); const [adding, setAdding] = useState(false)
   const { data, error, reload } = useLoad(async () => must(await supabase.from('coaching_logs').select('*').order('session_date', { ascending: false }).limit(1000)), [])
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.campaigns)
+  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns)
   const rows = useMemo(() => (data || []).filter((r) => (!camp || r.campaign_id === camp) && (!type || r.type === type) && (!q || (people[r.employee_id]?.full_name || '').toLowerCase().includes(q.toLowerCase()))), [data, camp, type, q, scope.data])
   const dueFollowUps = rows.filter((r) => r.follow_up_date && r.follow_up_date <= today() && r.status !== 'closed').length
   return (
