@@ -1,0 +1,45 @@
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { AuthProvider, useAuth } from './lib/auth'
+import { supabase } from './lib/supabase'
+import Login from './pages/Login'
+import ChangePassword from './pages/ChangePassword'
+import Layout from './components/Layout'
+import Home from './pages/Home'
+import Roster from './pages/Roster'
+import Schedule from './pages/Schedule'
+import Attendance from './pages/Attendance'
+import Production from './pages/Production'
+import Dashboard from './pages/Dashboard'
+import Escalations from './pages/Escalations'
+import Admin from './pages/Admin'
+
+// Each tool's page. A route only exists for people whose access level includes the tool.
+const PAGES = { roster: Roster, schedule: Schedule, attendance: Attendance, production: Production, dashboard: Dashboard, escalations: Escalations }
+
+function Gate() {
+  const { session, me, tools, error } = useAuth()
+  if (session === undefined) return <div className="center muted">Loading…</div>
+  if (!session) return <Login />
+  if (!me) return <div className="center"><div className="card narrow"><p>{error || 'Loading…'}</p><SignOut /></div></div>
+  if (me.must_change_password) return <ChangePassword first />
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        {tools.filter((t) => PAGES[t.key]).map((t) => { const P = PAGES[t.key]; return <Route key={t.key} path={t.key} element={<P />} /> })}
+        {me.role === 'admin' && <Route path="admin" element={<Admin />} />}
+        <Route path="password" element={<ChangePassword />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}
+
+function SignOut() {
+  const { session } = useAuth()
+  return session ? <button className="secondary" onClick={() => supabase.auth.signOut()}>Sign out</button> : null
+}
+
+export default function App() {
+  return <AuthProvider><BrowserRouter><Gate /></BrowserRouter></AuthProvider>
+}

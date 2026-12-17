@@ -1,0 +1,187 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../lib/auth'
+import { supabase, must } from '../lib/supabase'
+import { useLoad } from '../lib/useLoad'
+import { loadScope, ACTIVE } from '../lib/scope'
+import { today } from '../lib/format'
+import { parseCsv } from '../lib/csv'
+import { CampaignSelect, Err, Empty, Badge, Modal } from '../components/ui'
+
+export default function Production() {
+  const { access } = useAuth()
+  return access('production') === 'own' ? <MyProduction /> : <TeamProduction />
+}
+
+function MyProduction() {
+  const { me } = useAuth()
+  const [date, setDate] = useState(today())
+  const [vals, setVals] = useState({})
+  const [err, setErr] = useState(''); const [msg, setMsg] = useState('')
+  const { data, error, reload } = useLoad(async () => {
+    const [metrics, entries] = await Promise.all([
+      supabase.from('production_metrics').select('*').eq('campaign_id', me.campaign_id).eq('active', true).order('sort').then(must),
+      supabase.from('production_entries').select('*').eq('employee_id', me.id).eq('work_date', date).then(must),
+    ])
+    return { metrics, entries: Object.fromEntries(entries.map((e) => [e.metric_id, e])) }
+  }, [date, me.id])
+  useEffect(() => { setVals({}); setMsg('') }, [date])
+  const save = async () => {
+    setErr(''); setMsg('')
+    try {
+      const rows = Object.entries(vals).filter(([, v]) => v !== '').map(([metric_id, v]) => ({ employee_id: me.id, campaign_id: me.campaign_id, metric_id, work_date: date, quantity: Number(v), source: 'self', status: 'submitted', entered_by: me.id }))
+      if (!rows.length) return
+      must(await supabase.from('production_entries').upsert(rows, { onConflict: 'employee_id,metric_id,work_date' }))
+      setVals({}); setMsg('Saved. Your manager will review it.'); reload()
+    } catch (e) { setErr(e.message.includes('row-level') ? 'This entry is already approved and can no longer be changed. Ask your manager if it needs fixing.' : e.message) }
+  }
+  if (!me.campaign_id) return <div><h1>My production</h1><Empty>You are not assigned to a campaign yet.</Empty></div>
+  return (
+    <div>
+      <h1>My production</h1>
+      <div className="filters"><input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} /></div>
+      <Err>{error || err}</Err>{msg && <p className="ok">{msg}</p>}
+      {!data?.metrics.length ? <Empty>Your campaign has no production items set up yet.</Empty> : (
+        <div className="card narrow">
+          {data.metrics.map((m) => { const e = data.entries[m.id]; const locked = e && e.status !== 'submitted'; return (
+            <label key={m.id}>{m.label} {m.daily_target ? <span className="muted small">(target {m.daily_target})</span> : null} {e && <Badge kind={e.status}>{e.status}</Badge>}
+              <input type="number" min="0" disabled={locked} value={vals[m.id] ?? e?.quantity ?? ''} onChange={(ev) => setVals({ ...vals, [m.id]: ev.target.value })} />
+            </label>
+          ) })}
+          <button onClick={save} disabled={!Object.keys(vals).length}>Save</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TeamProduction() {
+  const { me, access } = useAuth()
+  const canEdit = access('production') === 'edit'
+  const scope = useLoad(() => loadScope(), [])
+  const [camp, setCamp] = useState('')
+  const [date, setDate] = useState(today())
+  const [vals, setVals] = useState({})
+  const [err, setErr] = useState(''); const [msg, setMsg] = useState('')
+  const [setup, setSetup] = useState(false); const [upload, setUpload] = useState(false)
+  useEffect(() => { if (!camp && scope.data?.campaigns.length) setCamp(scope.data.campaigns[0].id) }, [scope.data, camp])
+  const { data, error, reload } = useLoad(async () => {
+    if (!camp) return { metrics: [], entries: {} }
+    const [metrics, entries] = await Promise.all([
+      supabase.from('production_metrics').select('*').eq('campaign_id', camp).order('sort').then(must),
+      supabase.from('production_entries').select('*').eq('campaign_id', camp).eq('work_date', date).then(must),
+    ])
+    setVals({})
+    return { metrics, entries: Object.fromEntries(entries.map((e) => [`${e.employee_id}|${e.metric_id}`, e])) }
+  }, [camp, date])
+  const metrics = (data?.metrics || []).filter((m) => m.active)
+  const people = useMemo(() => (scope.data?.people || []).filter((p) => p.role === 'agent' && p.campaign_id === camp && ACTIVE.includes(p.status)), [scope.data, camp])
+  const submitted = Object.values(data?.entries || {}).filter((e) => e.status === 'submitted')
+
+  const save = async () => {
+    setErr(''); setMsg('')
+    try {
+      const rows = Object.entries(vals).filter(([, v]) => v !== '').map(([k, v]) => { const [employee_id, metric_id] = k.split('|'); return { employee_id, metric_id, campaign_id: camp, work_date: date, quantity: Number(v), source: 'manager', status: 'approved', entered_by: me.id, approved_by: me.id } })
+      if (!rows.length) return
+      must(await supabase.from('production_entries').upsert(rows, { onConflict: 'employee_id,metric_id,work_date' }))
+      setMsg(`Saved ${rows.length} entries.`); reload()
+    } catch (e) { setErr(e.message) }
+  }
+  const setStatus = async (ids, status) => {
+    setErr('')
+    try { must(await supabase.from('production_entries').update({ status, approved_by: me.id }).in('id', ids)); reload() } catch (e) { setErr(e.message) }
+  }
+  return (
+    <div>
+      <div className="row between"><h1>Production</h1>
+        {canEdit && <div className="row"><button className="secondary" onClick={() => setUpload(true)} disabled={!camp}>Upload CSV</button><button className="secondary" onClick={() => setSetup(true)} disabled={!camp}>Items & targets</button></div>}
+      </div>
+      <div className="filters">
+        <CampaignSelect campaigns={scope.data?.campaigns || []} value={camp} onChange={setCamp} all={false} />
+        <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        {canEdit && <button onClick={save} disabled={!Object.keys(vals).length}>Save changes</button>}
+        {canEdit && submitted.length > 0 && <button className="secondary" onClick={() => setStatus(submitted.map((e) => e.id), 'approved')}>Approve {submitted.length} submitted</button>}
+      </div>
+      <Err>{error || scope.error || err}</Err>{msg && <p className="ok">{msg}</p>}
+      {!metrics.length ? <Empty>{canEdit ? 'Set up what this campaign counts (claims, calls, tasks…) under "Items & targets".' : 'This campaign has no production items yet.'}</Empty>
+        : !people.length ? <Empty>No active agents in this campaign.</Empty> : (
+          <div className="table-wrap"><table>
+            <thead><tr><th>Name</th>{metrics.map((m) => <th key={m.id}>{m.label}{m.daily_target ? <div className="muted small">target {m.daily_target}</div> : null}</th>)}</tr></thead>
+            <tbody>{people.map((p) => (
+              <tr key={p.id}><td>{p.full_name}</td>
+                {metrics.map((m) => { const k = `${p.id}|${m.id}`; const e = data.entries[k]; const hit = m.daily_target && e ? (m.higher_is_better ? e.quantity >= m.daily_target : e.quantity <= m.daily_target) : null; return (
+                  <td key={m.id} className={hit === true ? 'good' : hit === false ? 'bad' : ''}>
+                    {canEdit ? <input className="num" type="number" min="0" value={vals[k] ?? e?.quantity ?? ''} onChange={(ev) => setVals({ ...vals, [k]: ev.target.value })} /> : (e?.quantity ?? '')}
+                    {e?.status === 'submitted' && <div className="small">{canEdit ? <><button className="link" onClick={() => setStatus([e.id], 'approved')}>approve</button> · <button className="link" onClick={() => setStatus([e.id], 'rejected')}>reject</button></> : 'submitted'}</div>}
+                    {e?.status === 'rejected' && <div className="small error">rejected</div>}
+                  </td>
+                ) })}
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+      {setup && <MetricSetup camp={camp} metrics={data?.metrics || []} onClose={() => { setSetup(false); reload() }} />}
+      {upload && <Upload camp={camp} metrics={metrics} people={people} me={me} onClose={() => { setUpload(false); reload() }} />}
+    </div>
+  )
+}
+
+function MetricSetup({ camp, metrics, onClose }) {
+  const [list, setList] = useState(metrics)
+  const [err, setErr] = useState('')
+  const [n, setN] = useState({ label: '', daily_target: '', higher_is_better: true })
+  const refresh = async () => setList(must(await supabase.from('production_metrics').select('*').eq('campaign_id', camp).order('sort')))
+  const upd = async (id, patch) => { setErr(''); try { must(await supabase.from('production_metrics').update(patch).eq('id', id)); refresh() } catch (e) { setErr(e.message) } }
+  const add = async () => {
+    setErr('')
+    try {
+      const key = n.label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+      must(await supabase.from('production_metrics').insert({ campaign_id: camp, key, label: n.label, daily_target: n.daily_target === '' ? null : Number(n.daily_target), higher_is_better: n.higher_is_better, sort: list.length }))
+      setN({ label: '', daily_target: '', higher_is_better: true }); refresh()
+    } catch (e) { setErr(e.message) }
+  }
+  return (
+    <Modal title="Production items & daily targets" onClose={onClose}>
+      <p className="muted small">What each agent produces per day on this campaign, e.g. Claims worked, Calls made, Denials resolved. The target is per agent per day.</p>
+      <table><thead><tr><th>Item</th><th>Code</th><th>Daily target</th><th>Active</th></tr></thead><tbody>
+        {list.map((m) => <tr key={m.id}><td>{m.label}</td><td className="muted small">{m.key}</td>
+          <td><input className="num" type="number" defaultValue={m.daily_target ?? ''} onBlur={(e) => upd(m.id, { daily_target: e.target.value === '' ? null : Number(e.target.value) })} /></td>
+          <td><input type="checkbox" checked={m.active} onChange={(e) => upd(m.id, { active: e.target.checked })} /></td></tr>)}
+      </tbody></table>
+      <div className="row"><input placeholder="New item, e.g. Claims worked" value={n.label} onChange={(e) => setN({ ...n, label: e.target.value })} />
+        <input className="num" type="number" placeholder="Target" value={n.daily_target} onChange={(e) => setN({ ...n, daily_target: e.target.value })} />
+        <label className="check"><input type="checkbox" checked={!n.higher_is_better} onChange={(e) => setN({ ...n, higher_is_better: !e.target.checked })} /> lower is better</label>
+        <button onClick={add} disabled={!n.label}>Add</button></div>
+      <Err>{err}</Err>
+    </Modal>
+  )
+}
+
+function Upload({ camp, metrics, people, me, onClose }) {
+  const [text, setText] = useState('')
+  const [err, setErr] = useState(''); const [msg, setMsg] = useState('')
+  const go = async () => {
+    setErr(''); setMsg('')
+    try {
+      const byEmp = Object.fromEntries(people.map((p) => [p.employee_id.toLowerCase(), p.id]))
+      const byMetric = Object.fromEntries(metrics.flatMap((m) => [[m.key, m.id], [m.label.toLowerCase(), m.id]]))
+      const bad = []; const rows = []
+      parseCsv(text).forEach((r, i) => {
+        const employee_id = byEmp[(r.employee_id || '').toLowerCase()]; const metric_id = byMetric[(r.item || r.metric || '').toLowerCase()]
+        const work_date = r.date; const quantity = Number(r.quantity)
+        if (!employee_id || !metric_id || !/^\d{4}-\d{2}-\d{2}$/.test(work_date || '') || Number.isNaN(quantity)) { bad.push(i + 2); return }
+        rows.push({ employee_id, metric_id, campaign_id: camp, work_date, quantity, source: 'upload', status: 'approved', entered_by: me.id, approved_by: me.id })
+      })
+      if (rows.length) must(await supabase.from('production_entries').upsert(rows, { onConflict: 'employee_id,metric_id,work_date' }))
+      setMsg(`Loaded ${rows.length} rows.${bad.length ? ` Skipped lines ${bad.slice(0, 20).join(', ')} (unknown Employee ID or item, or bad date/number).` : ''}`)
+    } catch (e) { setErr(e.message) }
+  }
+  return (
+    <Modal title="Upload production" onClose={onClose}>
+      <p className="muted small">Columns: employee_id, date (YYYY-MM-DD), item (name or code of a production item), quantity. Existing numbers for the same person, item and day are replaced.</p>
+      <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={`employee_id,date,item,quantity\n10234,${today()},${metrics[0]?.label || 'Claims worked'},85`} />
+      <input type="file" accept=".csv" onChange={async (e) => setText(await e.target.files[0].text())} />
+      <Err>{err}</Err>{msg && <p className="ok">{msg}</p>}
+      <button onClick={go} disabled={!text}>Load</button>
+    </Modal>
+  )
+}

@@ -1,0 +1,34 @@
+# OPS Nexus v2
+
+Trualliant's operations tools, rebuilt. Tier 1: Roster, Scheduling, Attendance, Production, Productivity dashboard, Escalations, plus an Admin console.
+
+## How it fits together
+- **Website**: React + Vite, hosted free on Cloudflare (build `npm run build`, output `dist`, settings in `wrangler.jsonc`).
+- **Database and logins**: Supabase project `ops-nexus-v2` (Singapore). Access rules live in the database (row level security), so a page can never show data a person isn't allowed to see.
+- **Login**: everyone signs in with their **Employee ID**. New people get a one-time PIN and set their own password at first sign-in. Behind the scenes the ID maps to `<id>@opsnexus.local`, an address that never receives mail.
+
+## Access levels
+Agent, Campaign Manager, Operations Manager, Support (team: QA, HR, Training, WF & Deployment, IT, Other), Executive, Admin.
+
+Which tools each level sees, and whether it is *own only*, *view* or *edit*, is stored in the `role_tools` table and editable in **Admin console → Tool visibility**. Managers only see the campaigns ticked for them in **Admin console → Manager assignments**. Support, Executive and Admin see all campaigns.
+
+Default matrix (Tier 1):
+
+| Tool | Agent | Campaign Mgr | Ops Mgr | Support | Executive |
+|---|---|---|---|---|---|
+| Roster | own | edit | edit | view (HR, WFM: edit) | view |
+| Scheduling | own | edit | edit | view (WFM: edit) | view |
+| Attendance | own | edit | edit | view (HR, WFM: edit) | view |
+| Production | own (logs own output) | edit | edit | view | view |
+| Productivity dashboard | own | view | view | view | view |
+| Escalations | own (raise + track) | edit | edit | edit | view |
+
+## Adding later tiers
+1. Add a row to `tools` (key, label, tier) and rows to `role_tools`.
+2. Add the tables with RLS using the helpers `my_access(tool)`, `in_scope(campaign)`, `can_read(tool, campaign, employee)` and `can_write(tool, campaign)`.
+3. Add a page in `src/pages` and register it in `PAGES` in `src/App.jsx`.
+
+## Setup from scratch
+1. Run `supabase/migrations/*.sql` in order in the Supabase SQL Editor.
+2. Deploy `supabase/functions/admin-users` as an Edge Function named `admin-users`.
+3. Create the first Admin with `supabase/create_first_admin.sql`, then add everyone else in the app (Roster → Add people, one by one or by CSV).

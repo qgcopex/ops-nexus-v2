@@ -1,0 +1,49 @@
+import { Link } from 'react-router-dom'
+import { useAuth } from '../lib/auth'
+import { supabase, must } from '../lib/supabase'
+import { useLoad } from '../lib/useLoad'
+import { today, addDays, dayLabel, fmtTime } from '../lib/format'
+
+const BLURB = {
+  roster: 'People, campaigns, teams and status',
+  schedule: 'Shifts and rest days',
+  attendance: 'Lates, absences and hours',
+  production: 'Daily claims, calls and tasks',
+  dashboard: 'Output and utilization vs targets',
+  escalations: 'Raise and track issues',
+}
+
+export default function Home() {
+  const { me, tools } = useAuth()
+  const d = today()
+  const { data } = useLoad(async () => {
+    const [shifts, esc] = await Promise.all([
+      supabase.from('shifts').select('work_date,is_rest_day,start_time,end_time').eq('employee_id', me.id).gte('work_date', d).lte('work_date', addDays(d, 6)).order('work_date').then(must),
+      supabase.from('escalations').select('id', { count: 'exact', head: true }).in('status', ['open', 'in_progress']),
+    ])
+    return { shifts, openEsc: esc.count ?? 0 }
+  }, [me.id, d])
+  return (
+    <div>
+      <h1>Hi, {me.full_name.split(' ')[0]}</h1>
+      <p className="muted">{dayLabel(d)}</p>
+      <div className="grid2">
+        <div className="card">
+          <h3>My next 7 days</h3>
+          {!data?.shifts?.length ? <p className="muted">No schedule posted yet.</p> : (
+            <table><tbody>{data.shifts.map((s) => (
+              <tr key={s.work_date}><td>{dayLabel(s.work_date)}</td><td>{s.is_rest_day ? <span className="badge">Rest day</span> : `${fmtTime(s.start_time)} – ${fmtTime(s.end_time)}`}</td></tr>
+            ))}</tbody></table>
+          )}
+        </div>
+        {tools.some((t) => t.key === 'escalations') && (
+          <div className="card"><h3>Open escalations</h3><p className="big">{data?.openEsc ?? '–'}</p><Link to="/escalations">View escalations</Link></div>
+        )}
+      </div>
+      <h3>Your tools</h3>
+      <div className="tiles">
+        {tools.map((t) => <Link key={t.key} to={`/${t.key}`} className="tile"><strong>{t.label}</strong><span className="muted small">{BLURB[t.key] || ''}</span></Link>)}
+      </div>
+    </div>
+  )
+}
