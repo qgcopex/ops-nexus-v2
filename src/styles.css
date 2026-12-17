@@ -112,7 +112,7 @@ main { padding: 20px 24px; min-width: 0; }
 .action-card ul { margin: 0; padding-left: 18px; }
 .sigpad canvas { width: 100%; height: 140px; border: 1px dashed #94a3b8; border-radius: 8px; background: #fff; touch-action: none; cursor: crosshair; display: block; }
 .sign-step { margin-top: 16px; border-top: 3px solid #FC6500; }
-.doc { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 28px 32px; margin: 12px 0; color: #0E1D41; }
+.doc { font-size: 14px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 28px 32px; margin: 12px 0; color: #0E1D41; }
 .doc-head { display: flex; align-items: center; gap: 20px; border-bottom: 3px solid #FC6500; padding-bottom: 14px; margin-bottom: 8px; }
 .doc-head img { height: 64px; }
 .doc-head h2 { margin: 0; font-size: 20px; }
@@ -128,8 +128,26 @@ main { padding: 20px 24px; min-width: 0; }
 .doc-sig-img img { max-height: 66px; max-width: 100%; }
 .doc-sig span { font-size: 12px; }
 @media (max-width: 700px) { .doc { padding: 16px; } .doc-grid, .doc-sigs { grid-template-columns: 1fr; } }
-@page { margin: 14mm; }
+@page { size: A4; margin: 10mm 12mm; }
 @media print {
+  html, body, #root, .shell, main { background: #fff !important; }
+  .doc { font-size: 9.5pt; line-height: 1.3; }
+  .doc-head { padding-bottom: 6px; margin-bottom: 4px; gap: 14px; }
+  .doc-head img { height: 40px; }
+  .doc-head h2 { font-size: 13pt; }
+  .doc-section { font-size: 8pt; padding: 3px 8px; margin: 8px 0 4px; }
+  .doc-grid { gap: 0 18px; }
+  .doc-field { flex-direction: row; gap: 6px; align-items: baseline; padding: 2px 0; }
+  .doc-field span { font-size: 7pt; min-width: 88px; }
+  .doc-field b { font-size: 9pt; }
+  .doc section h4 { font-size: 9.5pt; margin: 7px 0 2px; padding-bottom: 1px; }
+  .doc section.big-block p { min-height: 22mm; }
+  .doc-sigs { gap: 14px; }
+  .doc-sig-img { height: 48px; }
+  .doc-sig-img img { max-height: 46px; }
+  .doc-sig span { font-size: 7.5pt; }
+  .doc-sig b { font-size: 9pt; }
+  .doc section, .doc-sigs { break-inside: avoid-page; }
   body * { visibility: hidden !important; }
   .doc, .doc * { visibility: visible !important; }
   .doc { position: absolute; left: 0; top: 0; width: 100%; border: 0; margin: 0; padding: 0; }

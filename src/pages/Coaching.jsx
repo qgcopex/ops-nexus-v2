@@ -185,7 +185,7 @@ export function CoachingDocument({ r, me, camps, people }) {
   const live = people[r.employee_id] || (r.employee_id === me.id ? me : null)
   const e = r.employee_snapshot || (live ? { employee_id: live.employee_id, full_name: live.full_name, role: live.role, position: live.position, campaign: camps[r.campaign_id]?.name, hire_date: live.hire_date } : {})
   const Field = ({ label, children }) => <div className="doc-field"><span>{label}</span><b>{children || '–'}</b></div>
-  const Block = ({ title, text }) => <section><h4>{title}</h4><p className="pre">{text || '–'}</p></section>
+  const Block = ({ title, text, big }) => <section className={big ? 'big-block' : ''}><h4>{title}</h4><p className="pre">{text || '–'}</p></section>
   const Sig = ({ label, name, img, at }) => (
     <div className="doc-sig">
       <div className="doc-sig-img">{img ? <img src={img} alt={`Signature of ${name}`} /> : <span className="muted small">Not signed yet</span>}</div>
@@ -202,7 +202,6 @@ export function CoachingDocument({ r, me, camps, people }) {
       <div className="doc-grid">
         <Field label="Employee name">{e.full_name}</Field><Field label="Employee ID">{e.employee_id}</Field>
         <Field label="Position">{e.position || (e.role ? roleText(e) : '')}</Field><Field label="Campaign">{e.campaign || camps[r.campaign_id]?.name}</Field>
-        <Field label="Account">{e.account}</Field><Field label="Hire date">{longDate(e.hire_date)}</Field>
       </div>
       <h4 className="doc-section">Coaching details</h4>
       <div className="doc-grid">
@@ -213,10 +212,10 @@ export function CoachingDocument({ r, me, camps, people }) {
       </div>
       <Block title="Successes" text={r.successes} />
       <Block title="Opportunities" text={r.opportunities} />
-      <Block title="Manager feedback and root cause (RCA)" text={r.feedback_rca} />
-      <Block title="Action plan" text={r.action_plan} />
+      <Block big title="Manager feedback and root cause (RCA)" text={r.feedback_rca} />
+      <Block big title="Action plan" text={r.action_plan} />
       {r.details && <Block title="Discussion notes" text={r.details} />}
-      <Block title="Employee commitment" text={r.commitment} />
+      <Block big title="Employee commitment" text={r.commitment} />
       {r.validator_note && <Block title="Operations Manager validation notes" text={r.validator_note} />}
       <h4 className="doc-section">Signatures</h4>
       <div className="doc-sigs">
