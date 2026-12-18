@@ -1,6 +1,6 @@
 # OPS Nexus v2
 
-Trualliant's operations tools, rebuilt. Tier 1: Roster, Scheduling, Attendance, Production, Productivity dashboard, Escalations. Tier 2: Quality audits, ZTP log, Scorecards, Leave, Coaching. Tier 3: Executive dashboard, Client profiles, SOP / Knowledge base, Access requests, Action items. Plus an Admin console with bulk import.
+Trualliant's operations tools, rebuilt. Tier 1: Roster, Scheduling, Attendance, Production, Productivity dashboard, Escalations. Tier 2: Quality audits, ZTP log, Scorecards, Leave, Coaching. Tier 3: Executive dashboard, Client profiles, SOP / Knowledge base, Access requests, Action items. Tier 4: QA calibration, QBR generator, Pulse surveys. Plus an Admin console with bulk import.
 
 ## How it fits together
 - **Website**: https://trualliant.opsnexus.workers.dev, React + Vite, hosted free on Cloudflare (build `npm run build`, output `dist`, settings in `wrangler.jsonc`).
@@ -46,6 +46,16 @@ Tier 3:
 | Action items | own | edit (assign) | edit (assign) | own | edit (assign) |
 
 Access request flow: requester raises it -> campaign manager approves (skipped when a manager raises it) -> IT marks it done. Admin can do every step.
+
+Tier 4:
+
+| Tool | Agent | Campaign Mgr | Ops Mgr | Support | Executive |
+|---|---|---|---|---|---|
+| QA calibration | hidden | host + score (own campaigns) | host + score (own campaigns) | QA, Training: host + score | view results |
+| QBR generator | hidden | read final QBRs (own clients) | build (own clients) | hidden | build |
+| Pulse surveys | answer | answer + results (own campaigns) | answer + results (own campaigns) | answer (HR: create + all results) | answer + all results |
+
+Calibration is blind: scorers see others' answers only after submitting. Anonymous pulse surveys store no names, and a campaign's answers are shown only when 3 or more people there answered.
 
 ## Adding later tiers
 1. Add a row to `tools` (key, label, tier) and rows to `role_tools`.

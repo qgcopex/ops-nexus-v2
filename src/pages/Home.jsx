@@ -21,6 +21,9 @@ const BLURB = {
   kb: 'SOPs, processes and client rules',
   requests: 'Request system access; approvals and IT',
   actions: 'Tasks with owners and due dates',
+  calibration: 'Score the same call together; align auditors',
+  qbr: 'Quarterly business reviews per client',
+  pulse: 'Quick employee check-in surveys',
 }
 
 export default function Home() {
@@ -37,7 +40,7 @@ export default function Home() {
     <div>
       <h1>Hi, {firstName(me.full_name)}</h1>
       <p className="muted">{dayLabel(d)}</p>
-      {(tasks.sign > 0 || tasks.validate > 0 || tasks.draft > 0 || tasks.approve_request > 0 || tasks.fulfil_request > 0 || tasks.my_actions_due > 0) && (
+      {(tasks.sign > 0 || tasks.validate > 0 || tasks.draft > 0 || tasks.approve_request > 0 || tasks.fulfil_request > 0 || tasks.my_actions_due > 0 || tasks.calibrate > 0 || tasks.pulse > 0) && (
         <div className="card action-card">
           <h3>Waiting for you</h3>
           <ul>
@@ -46,6 +49,8 @@ export default function Home() {
             {tasks.approve_request > 0 && <li><Link to="/requests">{tasks.approve_request} access request{tasks.approve_request > 1 ? 's' : ''} to approve</Link></li>}
             {tasks.fulfil_request > 0 && <li><Link to="/requests">{tasks.fulfil_request} access request{tasks.fulfil_request > 1 ? 's' : ''} to set up (IT)</Link></li>}
             {tasks.my_actions_due > 0 && <li><Link to="/actions">{tasks.my_actions_due} action item{tasks.my_actions_due > 1 ? 's' : ''} due or overdue</Link></li>}
+            {tasks.calibrate > 0 && <li><Link to="/calibration">{tasks.calibrate} calibration session{tasks.calibrate > 1 ? 's' : ''} to score</Link></li>}
+            {tasks.pulse > 0 && <li><Link to="/pulse">{tasks.pulse} pulse survey{tasks.pulse > 1 ? 's' : ''} to answer (takes a minute)</Link></li>}
             {tasks.draft > 0 && <li><Link to="/coaching">{tasks.draft} coaching draft{tasks.draft > 1 ? 's' : ''} to finish, sign and send</Link></li>}
           </ul>
         </div>

@@ -10,7 +10,7 @@ export default function Layout() {
   const [open, setOpen] = useState(false)
   const loc = useLocation()
   useEffect(() => { loadTasks() }, [loc.pathname, loadTasks])
-  const badge = { coaching: (tasks.draft || 0) + (tasks.sign || 0) + (tasks.validate || 0), requests: (tasks.approve_request || 0) + (tasks.fulfil_request || 0), actions: tasks.my_actions_due || 0 }
+  const badge = { coaching: (tasks.draft || 0) + (tasks.sign || 0) + (tasks.validate || 0), requests: (tasks.approve_request || 0) + (tasks.fulfil_request || 0), actions: tasks.my_actions_due || 0, calibration: tasks.calibrate || 0, pulse: tasks.pulse || 0 }
   return (
     <div className="shell">
       <aside className={open ? 'open' : ''}>

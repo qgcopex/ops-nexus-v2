@@ -191,3 +191,28 @@ table.signoff th, table.signoff td { border-bottom: 1px solid #e2e8f0; padding: 
 a.button { display: inline-block; text-decoration: none; font-weight: 600; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--navy); background: #fff; color: var(--navy); font-size: 14px; }
 a.button:hover { background: var(--brand-2); }
 @media print { .kb-noprint, .kb-noprint * { display: none !important; } }
+/* Tier 4 */
+table.calib td.calib-diff { background: #fde2e2; }
+table.calib tr.calib-miss td:first-child { border-left: 3px solid #dc2626; }
+.grow { flex: 1; }
+.seg.wrap { flex-wrap: wrap; }
+.row.wrap { flex-wrap: wrap; gap: 6px 14px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.pulse-q { margin: 10px 0; }
+.pulse-q .seg { margin-top: 8px; }
+.pulse-edit { align-items: center; margin: 4px 0; }
+.pulse-bars { display: grid; gap: 4px; }
+.pulse-bar { display: grid; grid-template-columns: 130px 1fr 40px; align-items: center; gap: 8px; }
+.pulse-bar .bar { background: #eef2f7; border-radius: 4px; height: 12px; overflow: hidden; }
+.pulse-bar .bar i { display: block; height: 100%; background: #FC6500; }
+.pulse-comments li { margin: 4px 0; }
+.qbr-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
+.qbr-kpi { border: 1px solid #e2e8f0; border-left: 4px solid #0E1D41; border-radius: 6px; padding: 8px 12px; display: flex; flex-direction: column; }
+.qbr-kpi span { font-size: 11px; color: #64748b; text-transform: uppercase; }
+.qbr-kpi b { font-size: 22px; }
+.qbr-kpi small { color: #64748b; }
+.qbr-kpi.rag-g { border-left-color: #16a34a; } .qbr-kpi.rag-a { border-left-color: #f59e0b; } .qbr-kpi.rag-r { border-left-color: #dc2626; }
+.trend { font-size: 11px; color: #64748b; } .trend.up { color: #16a34a; } .trend.down { color: #dc2626; }
+table.qbr-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+table.qbr-table th, table.qbr-table td { border-bottom: 1px solid #e2e8f0; padding: 5px 6px; text-align: left; }
+@media print { .qbr-kpi b { font-size: 15pt; } .qbr-kpis { gap: 6px; } table.qbr-table { font-size: 8.5pt; } .qbr-kpi, .qbr-table tr { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
