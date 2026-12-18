@@ -52,7 +52,7 @@ Tier 4:
 | Tool | Agent | Campaign Mgr | Ops Mgr | Support | Executive |
 |---|---|---|---|---|---|
 | QA calibration | hidden | host + score (own campaigns) | host + score (own campaigns) | QA, Training: host + score | view results |
-| BR generator (WBR, MBR, QBR) | hidden | read final reviews (own clients) | build (own clients) | hidden | build |
+| BR generator (WBR, MBR, QBR; per client or per manager) | hidden | read final reviews (own clients) | build (own clients) | hidden | build |
 | Pulse surveys | answer | answer + results (own campaigns) | answer + results (own campaigns) | answer (HR: create + all results) | answer + all results |
 
 Calibration is blind: scorers see others' answers only after submitting. Anonymous pulse surveys store no names, and a campaign's answers are shown only when 3 or more people there answered.
