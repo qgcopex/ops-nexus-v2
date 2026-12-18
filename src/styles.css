@@ -175,3 +175,11 @@ table.exec td { vertical-align: top; }
 .doc-field.wide { grid-column: 1 / -1; }
 .kb-body { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px 20px; margin: 12px 0; line-height: 1.55; max-height: 60vh; overflow: auto; }
 .nowrap { white-space: nowrap; }
+/* KB sign-off */
+.doc .kb-doc-body { margin-top: 14px; line-height: 1.55; }
+table.signoff { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.signoff th, table.signoff td { border-bottom: 1px solid #e2e8f0; padding: 5px 6px; text-align: left; vertical-align: middle; }
+.sig-thumb { max-height: 34px; max-width: 150px; }
+.pick-list { max-height: 220px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 8px; margin-top: 6px; }
+@media print { table.signoff { font-size: 9pt; } .sig-thumb { max-height: 26px; } table.signoff tr { break-inside: avoid; } }
+.ack-who > label.check { display: flex; margin: 4px 0; } .ack-who > input { width: 100%; margin-top: 6px; }

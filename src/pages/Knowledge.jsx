@@ -5,6 +5,7 @@ import { useLoad } from '../lib/useLoad'
 import { loadScope, byId, ACTIVE } from '../lib/scope'
 import { fmtDateTime } from '../lib/format'
 import { Err, Empty, Badge, Modal } from '../components/ui'
+import SignaturePad from '../components/SignaturePad'
 
 export const KB_CAT = { sop: 'SOP', process: 'Process / workflow', client_rules: 'Client rules', policy: 'Policy', faq: 'FAQ', training: 'Training material', other: 'Other' }
 const ST = { draft: 'Draft', published: 'Published', archived: 'Archived' }
@@ -14,14 +15,14 @@ export default function Knowledge() {
   const canEdit = access('kb') === 'edit'
   const scope = useLoad(() => loadScope(), [])
   const { data, error, reload } = useLoad(async () => ({
-    articles: must(await supabase.from('kb_articles').select('id,title,category,campaign_id,tags,status,version,needs_ack,updated_at,published_at,created_by').order('updated_at', { ascending: false })),
+    articles: must(await supabase.from('kb_articles').select('id,title,category,campaign_id,tags,status,version,needs_ack,ack_for,updated_at,published_at,created_by').order('updated_at', { ascending: false })),
     reads: must(await supabase.from('kb_reads').select('article_id,employee_id,version')),
   }), [])
   const [camp, setCamp] = useState(''); const [cat, setCat] = useState(''); const [st, setSt] = useState(''); const [q, setQ] = useState('')
   const [open, setOpen] = useState(null); const [edit, setEdit] = useState(null)
   const camps = byId(scope.data?.allCampaigns)
   const readByMe = useMemo(() => new Set((data?.reads || []).filter((r) => r.employee_id === me.id).map((r) => `${r.article_id}|${r.version}`)), [data, me.id])
-  const isUnread = (a) => a.status === 'published' && a.needs_ack && !readByMe.has(`${a.id}|${a.version}`)
+  const isUnread = (a) => a.status === 'published' && a.needs_ack && forMe(a, me.id) && !readByMe.has(`${a.id}|${a.version}`)
   const rows = (data?.articles || []).filter((a) => (!camp || a.campaign_id === camp || (camp === 'all' && !a.campaign_id)) && (!cat || a.category === cat)
     && (!st ? a.status !== 'archived' : st === 'unread' ? isUnread(a) : a.status === st)
     && (!q || `${a.title} ${a.tags || ''}`.toLowerCase().includes(q.toLowerCase())))
@@ -33,10 +34,10 @@ export default function Knowledge() {
         <input placeholder="Search title or tag" value={q} onChange={(e) => setQ(e.target.value)} />
         <select value={camp} onChange={(e) => setCamp(e.target.value)}><option value="">All campaigns</option><option value="all">For everyone</option>{(scope.data?.campaigns || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
         <select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{Object.entries(KB_CAT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <select value={st} onChange={(e) => setSt(e.target.value)}><option value="">Current</option><option value="unread">Not yet read by me ({unread})</option>{canEdit && Object.entries(ST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <select value={st} onChange={(e) => setSt(e.target.value)}><option value="">Current</option><option value="unread">Waiting for my signature ({unread})</option>{canEdit && Object.entries(ST).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       </div>
       <Err>{error || scope.error}</Err>
-      {unread > 0 && <p className="notice">{unread} article{unread > 1 ? 's' : ''} for you to read and confirm. <button className="link" onClick={() => setSt('unread')}>Show them</button></p>}
+      {unread > 0 && <p className="notice">{unread} article{unread > 1 ? 's' : ''} for you to read and sign. <button className="link" onClick={() => setSt('unread')}>Show them</button></p>}
       {!rows.length ? <Empty>{data ? 'No articles here yet.' : 'Loading…'}</Empty> : (
         <div className="table-wrap"><table>
           <thead><tr><th>Title</th><th>Category</th><th>For</th><th>Updated</th>{canEdit && <th>Status</th>}<th></th></tr></thead>
@@ -45,7 +46,7 @@ export default function Knowledge() {
               <td><b>{a.title}</b>{a.tags && <div className="muted small">{a.tags}</div>}</td><td>{KB_CAT[a.category]}</td>
               <td>{a.campaign_id ? camps[a.campaign_id]?.name : 'Everyone'}</td><td className="small">{fmtDateTime(a.updated_at)}<div className="muted">v{a.version}</div></td>
               {canEdit && <td><Badge kind={a.status === 'published' ? 'approved' : a.status === 'draft' ? 'submitted' : ''}>{ST[a.status]}</Badge></td>}
-              <td>{isUnread(a) ? <Badge kind="open">To read</Badge> : a.status === 'published' && a.needs_ack ? <Badge kind="approved">Read</Badge> : ''}</td>
+              <td>{isUnread(a) ? <Badge kind="open">To sign</Badge> : a.status === 'published' && a.needs_ack && forMe(a, me.id) ? <Badge kind="approved">Signed</Badge> : ''}</td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -56,52 +57,130 @@ export default function Knowledge() {
   )
 }
 
+const ACK_TEXT = 'I confirm that I have read and understood this document, and I will follow it in my work.'
+const forMe = (a, meId) => !a.ack_for?.length || a.ack_for.includes(meId)
+
 function Article({ id, me, camps, scope, reads, onEdit, onClose }) {
   const { data: a, error, reload } = useLoad(async () => {
     const art = must(await supabase.from('kb_articles').select('*').eq('id', id).single())
     const canEdit = (await supabase.rpc('kb_can_edit', { cid: art.campaign_id })).data === true
-    return { ...art, canEdit }
+    const mySig = must(await supabase.from('kb_reads').select('signed_name,signature,ack_text,read_at,version').eq('article_id', id).eq('employee_id', me.id).eq('version', art.version)).at(0) || null
+    return { ...art, canEdit, mySig }
   }, [id])
-  const [err, setErr] = useState(''); const [showReads, setShowReads] = useState(false)
+  const [err, setErr] = useState(''); const [report, setReport] = useState(null)
   if (!a) return <Modal title="Article" onClose={onClose}><Err>{error}</Err></Modal>
-  const mine = reads.some((r) => r.article_id === a.id && r.employee_id === me.id && r.version === a.version)
-  const ack = async () => { setErr(''); try { must(await supabase.from('kb_reads').insert({ article_id: a.id, employee_id: me.id, version: a.version })); onClose() } catch (e) { setErr(e.message) } }
   const setStatus = async (status) => {
     setErr('')
     try { must(await supabase.from('kb_articles').update({ status, updated_by: me.id, ...(status === 'published' ? { published_at: new Date().toISOString() } : {}) }).eq('id', a.id)); reload() } catch (e) { setErr(e.message) }
   }
   const del = async () => { if (!window.confirm('Delete this draft?')) return; try { must(await supabase.from('kb_articles').delete().eq('id', a.id)); onClose() } catch (e) { setErr(e.message) } }
-  // Who should have read it: active people in the article's campaign (or everyone), minus those who have.
-  const audience = (scope?.people || []).filter((p) => ACTIVE.includes(p.status) && p.role !== 'admin' && (!a.campaign_id || p.campaign_id === a.campaign_id))
+  // Who must sign: the named people, or else active people in the article's campaign (or everyone).
+  const audience = (scope?.people || []).filter((p) => a.ack_for?.length ? a.ack_for.includes(p.id)
+    : ACTIVE.includes(p.status) && p.role !== 'admin' && (!a.campaign_id || p.campaign_id === a.campaign_id))
   const readers = new Set(reads.filter((r) => r.article_id === a.id && r.version === a.version).map((r) => r.employee_id))
+  const openReport = async () => {
+    setErr('')
+    try { setReport(must(await supabase.from('kb_reads').select('employee_id,signed_name,signature,read_at').eq('article_id', a.id).eq('version', a.version))) } catch (e) { setErr(e.message) }
+  }
+  const mustSign = a.status === 'published' && a.needs_ack && forMe(a, me.id)
   return (
     <Modal title={a.title} onClose={onClose} wide>
-      <p><Badge>{KB_CAT[a.category]}</Badge> <Badge kind={a.status === 'published' ? 'approved' : 'submitted'}>{ST[a.status]}</Badge> <span className="muted small">For {a.campaign_id ? camps[a.campaign_id]?.name : 'everyone'} · version {a.version} · updated {fmtDateTime(a.updated_at)}</span></p>
-      {a.canEdit && <div className="row">
-        <button className="secondary" onClick={() => onEdit(a)}>Edit</button>
-        {a.status !== 'published' && <button onClick={() => setStatus('published')}>Publish</button>}
-        {a.status === 'published' && <button className="secondary" onClick={() => setStatus('archived')}>Archive</button>}
-        {a.status === 'draft' && <button className="secondary" onClick={del}>Delete draft</button>}
-        {a.status === 'published' && a.needs_ack && <button className="link" onClick={() => setShowReads(!showReads)}>Read by {audience.filter((p) => readers.has(p.id)).length} of {audience.length}</button>}
-      </div>}
-      {showReads && <div className="card"><p className="small"><b>Not yet read (v{a.version}):</b> {audience.filter((p) => !readers.has(p.id)).map((p) => p.full_name).join(', ') || 'everyone has read it'}</p></div>}
-      <div className="kb-body pre">{a.body || 'No content yet.'}</div>
-      {a.tags && <p className="muted small">Tags: {a.tags}</p>}
-      {a.status === 'published' && a.needs_ack && (mine ? <p className="ok">You confirmed you've read this version.</p>
-        : <div className="card sign-step"><p>Please confirm once you've read and understood this {KB_CAT[a.category]}.</p><button onClick={ack}>I've read and understood this</button></div>)}
+      <div className="row no-print">
+        <button className="secondary" onClick={() => { setReport(null); setTimeout(() => window.print(), 50) }}>Download / print (PDF)</button>
+        {a.canEdit && <>
+          <button className="secondary" onClick={() => onEdit(a)}>Edit</button>
+          {a.status !== 'published' && <button onClick={() => setStatus('published')}>Publish</button>}
+          {a.status === 'published' && <button className="secondary" onClick={() => setStatus('archived')}>Archive</button>}
+          {a.status === 'draft' && <button className="secondary" onClick={del}>Delete draft</button>}
+          {a.status === 'published' && a.needs_ack && <button className="link" onClick={() => (report ? setReport(null) : openReport())}>{report ? 'Back to the article' : `Signed by ${audience.filter((p) => readers.has(p.id)).length} of ${audience.length}: sign-off report`}</button>}
+        </>}
+      </div>
       <Err>{err}</Err>
+      {report ? <SignoffReport a={a} camps={camps} audience={audience} rows={report} />
+        : <KbDocument a={a} camps={camps} sig={a.mySig} me={me} />}
+      {!report && mustSign && !a.mySig && <div className="no-print"><AckSign me={me} a={a} done={() => { reload(); onClose() }} /></div>}
+      {!report && a.status === 'published' && a.needs_ack && !forMe(a, me.id) && <p className="muted small no-print">This version only needs a signature from the people it was assigned to.</p>}
     </Modal>
+  )
+}
+
+function AckSign({ me, a, done }) {
+  const [sig, setSig] = useState(null); const [name, setName] = useState(me.full_name || ''); const [agree, setAgree] = useState(false)
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  const go = async () => {
+    setErr(''); setBusy(true)
+    try { must(await supabase.from('kb_reads').insert({ article_id: a.id, employee_id: me.id, version: a.version, signed_name: name.trim(), signature: sig, ack_text: ACK_TEXT })); done() }
+    catch (e) { setErr(e.message); setBusy(false) }
+  }
+  return (
+    <div className="card sign-step">
+      <h3>Acknowledge and sign (version {a.version})</h3>
+      <label>Full name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <div><span className="small">Draw your signature</span><SignaturePad onChange={setSig} /></div>
+      <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> {ACK_TEXT} I agree that this electronic signature is my signature.</label>
+      <Err>{err}</Err>
+      <button onClick={go} disabled={!sig || !name.trim() || !agree || busy}>{busy ? 'Saving…' : 'Sign and acknowledge'}</button>
+    </div>
+  )
+}
+
+// Printable article, with the reader's own signed acknowledgment at the end.
+function KbDocument({ a, camps, sig, me }) {
+  const Field = ({ label, children }) => <div className="doc-field"><span>{label}</span><b>{children || '–'}</b></div>
+  return (
+    <div className="doc">
+      <header className="doc-head">
+        <img src="/logo-full.png" alt="Trualliant" />
+        <div><h2>{a.title}</h2><span className="muted small">{KB_CAT[a.category]} · KB-{String(a.id).padStart(5, '0')} · version {a.version}{a.status !== 'published' ? ` · ${ST[a.status]}` : ''}</span></div>
+      </header>
+      <div className="doc-grid">
+        <Field label="For">{a.campaign_id ? camps[a.campaign_id]?.name : 'Everyone'}</Field>
+        <Field label="Last updated">{fmtDateTime(a.updated_at)}</Field>
+      </div>
+      <section><p className="pre kb-doc-body">{a.body || 'No content yet.'}</p></section>
+      {a.tags && <p className="muted small">Tags: {a.tags}</p>}
+      {sig && <>
+        <h4 className="doc-section">Acknowledgment</h4>
+        <p className="small">{sig.ack_text}</p>
+        <div className="doc-sigs"><div className="doc-sig">
+          <div className="doc-sig-img"><img src={sig.signature} alt={`Signature of ${sig.signed_name}`} /></div>
+          <b>{sig.signed_name}</b><span>{me.employee_id}</span><span className="muted small">Signed {fmtDateTime(sig.read_at)}</span>
+        </div></div>
+      </>}
+    </div>
+  )
+}
+
+// Who has signed this version, with their signatures (for the article's managers).
+function SignoffReport({ a, camps, audience, rows }) {
+  const by = Object.fromEntries(rows.map((r) => [r.employee_id, r]))
+  const list = [...audience].sort((x, y) => (by[x.id] ? 1 : 0) - (by[y.id] ? 1 : 0) || x.full_name.localeCompare(y.full_name))
+  return (
+    <div className="doc">
+      <header className="doc-head">
+        <img src="/logo-full.png" alt="Trualliant" />
+        <div><h2>Sign-off report</h2><span className="muted small">{a.title} · version {a.version} · for {a.campaign_id ? camps[a.campaign_id]?.name : 'everyone'}{a.ack_for?.length ? ' (assigned people)' : ''}</span></div>
+      </header>
+      <p className="small">Signed by {list.filter((p) => by[p.id]).length} of {list.length} · printed {fmtDateTime(new Date().toISOString())}</p>
+      <table className="signoff">
+        <thead><tr><th>Employee</th><th>ID</th><th>Status</th><th>Signed</th><th>Signature</th></tr></thead>
+        <tbody>{list.map((p) => { const r = by[p.id]; return (
+          <tr key={p.id}><td>{p.full_name}</td><td>{p.employee_id}</td><td>{r ? 'Signed' : 'Not yet'}</td><td className="small">{r ? fmtDateTime(r.read_at) : ''}</td>
+            <td>{r?.signature ? <img className="sig-thumb" src={r.signature} alt={`Signature of ${r.signed_name}`} /> : r ? <span className="muted small">confirmed (no signature)</span> : ''}</td></tr>) })}</tbody>
+      </table>
+    </div>
   )
 }
 
 function Editor({ me, rec, scope, onClose, onSaved }) {
   const [f, setF] = useState({ title: rec?.title || '', category: rec?.category || 'sop', campaign_id: rec?.campaign_id || '', body: rec?.body || '', tags: rec?.tags || '', needs_ack: rec?.needs_ack ?? true })
+  const [pick, setPick] = useState(rec?.ack_for?.length ? new Set(rec.ack_for) : null); const [pq, setPq] = useState('')
   const [bump, setBump] = useState(rec?.status === 'published')
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
   const global = ['admin', 'support'].includes(me.role)
   const save = async () => {
     setErr(''); setBusy(true)
-    const row = { ...f, campaign_id: f.campaign_id || null, updated_by: me.id }
+    const row = { ...f, campaign_id: f.campaign_id || null, ack_for: f.needs_ack && pick?.size ? [...pick] : null, updated_by: me.id }
     try {
       const saved = rec
         ? must(await supabase.from('kb_articles').update({ ...row, ...(bump ? { version: rec.version + 1 } : {}) }).eq('id', rec.id).select('id').single())
@@ -118,11 +197,21 @@ function Editor({ me, rec, scope, onClose, onSaved }) {
         <label>Tags<input value={f.tags} onChange={(e) => setF({ ...f, tags: e.target.value })} placeholder="e.g. denials, Aetna, appeals" /></label>
       </div>
       <label>Content<textarea rows={16} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} placeholder={'Purpose\n\nSteps\n1. …\n2. …\n\nExceptions / escalation'} /></label>
-      <label className="check"><input type="checkbox" checked={f.needs_ack} onChange={(e) => setF({ ...f, needs_ack: e.target.checked })} /> Ask readers to confirm they've read it</label>
-      {rec?.status === 'published' && <label className="check"><input type="checkbox" checked={bump} onChange={(e) => setBump(e.target.checked)} /> This is a real change: make it a new version so everyone confirms again</label>}
+      <label className="check"><input type="checkbox" checked={f.needs_ack} onChange={(e) => setF({ ...f, needs_ack: e.target.checked })} /> Readers must acknowledge and e-sign it</label>
+      {f.needs_ack && <div className="card ack-who">
+        <label className="check"><input type="radio" checked={!pick} onChange={() => setPick(null)} /> Everyone the article is for must sign</label>
+        <label className="check"><input type="radio" checked={!!pick} onChange={() => setPick(new Set())} /> Only the people I pick must sign{pick ? ` (${pick.size} picked)` : ''}</label>
+        {pick && <>
+          <input placeholder="Search name or ID" value={pq} onChange={(e) => setPq(e.target.value)} />
+          <div className="pick-list">{(scope?.people || []).filter((p) => ACTIVE.includes(p.status) && p.role !== 'admin' && (!f.campaign_id || p.campaign_id === f.campaign_id || pick.has(p.id))
+            && (!pq || `${p.full_name} ${p.employee_id}`.toLowerCase().includes(pq.toLowerCase()))).map((p) => (
+            <label key={p.id} className="check"><input type="checkbox" checked={pick.has(p.id)} onChange={(e) => { const n = new Set(pick); if (e.target.checked) n.add(p.id); else n.delete(p.id); setPick(n) }} /> {p.full_name} <span className="muted small">{p.employee_id}</span></label>))}</div>
+        </>}
+      </div>}
+      {rec?.status === 'published' && <label className="check"><input type="checkbox" checked={bump} onChange={(e) => setBump(e.target.checked)} /> This is a real change: make it a new version so everyone has to sign again</label>}
       <p className="muted small">New articles are saved as drafts. Open it and click Publish when it's ready. Don't put patient details in articles.</p>
       <Err>{err}</Err>
-      <button onClick={save} disabled={busy || !f.title || (!global && !f.campaign_id)}>{busy ? 'Saving…' : 'Save'}</button>
+      <button onClick={save} disabled={busy || !f.title || (!global && !f.campaign_id) || (f.needs_ack && pick && !pick.size)}>{busy ? 'Saving…' : 'Save'}</button>
     </Modal>
   )
 }
