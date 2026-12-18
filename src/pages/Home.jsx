@@ -12,7 +12,7 @@ const BLURB = {
   dashboard: 'Performance and utilization vs targets',
   escalations: 'Raise and track issues',
   qa: 'Audits and quality scores',
-  errors: 'Internal and client-found errors',
+  errors: 'Zero tolerance policy (ZTP) cases',
   scorecards: 'Monthly performance ratings',
   leave: 'File and approve leave',
   coaching: 'Coaching sessions and warnings',

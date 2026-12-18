@@ -29,24 +29,24 @@ export default function Errors() {
   const impact = rows.reduce((s, r) => s + Number(r.financial_impact || 0), 0)
   return (
     <div>
-      <div className="row between"><h1>{own ? 'My errors' : 'Error log'}</h1>
-        {canEdit && <div className="row"><button onClick={() => setAdding(true)}>Log error</button><button className="secondary" onClick={() => setTypes(true)}>Error types</button></div>}
+      <div className="row between"><h1>{own ? 'My ZTP log' : 'ZTP log'}</h1>
+        {canEdit && <div className="row"><button onClick={() => setAdding(true)}>Log ZTP</button><button className="secondary" onClick={() => setTypes(true)}>ZTP types</button></div>}
       </div>
       <div className="filters">
         <label className="inline">From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="inline">To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         {!own && <CampaignSelect campaigns={scope.data?.campaigns || []} value={camp} onChange={setCamp} />}
         <select value={sev} onChange={(e) => setSev(e.target.value)}><option value="">Any severity</option>{Object.entries(SEV).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        {!own && <button className="secondary" onClick={() => downloadCsv('errors.csv', rows.map((r) => ({ date: r.error_date, agent: people[r.employee_id]?.full_name, campaign: camps[r.campaign_id]?.name, type: typeById[r.error_type_id]?.name, severity: r.severity, source: SRC[r.source], reference: r.reference, financial_impact: r.financial_impact, root_cause: r.root_cause, corrective_action: r.corrective_action, status: ST[r.status] })))}>Export CSV</button>}
+        {!own && <button className="secondary" onClick={() => downloadCsv('ztp-log.csv', rows.map((r) => ({ date: r.error_date, agent: people[r.employee_id]?.full_name, campaign: camps[r.campaign_id]?.name, type: typeById[r.error_type_id]?.name, severity: r.severity, source: SRC[r.source], reference: r.reference, financial_impact: r.financial_impact, root_cause: r.root_cause, corrective_action: r.corrective_action, status: ST[r.status] })))}>Export CSV</button>}
       </div>
       <Err>{error || scope.error}</Err>
       <div className="stats">
-        <div className="stat"><span>Errors</span><b>{rows.length}</b><small>{rows.filter((r) => r.severity === 'critical').length} critical</small></div>
+        <div className="stat"><span>ZTP cases</span><b>{rows.length}</b><small>{rows.filter((r) => r.severity === 'critical').length} critical</small></div>
         <div className="stat"><span>From client</span><b>{rows.filter((r) => r.source === 'client').length}</b></div>
         <div className="stat"><span>Financial impact</span><b>{impact ? impact.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }) : '–'}</b></div>
-        {!own && <div className="stat"><span>Top error types</span><small>{byType.map(([k, v]) => `${k} (${v})`).join(' · ') || '–'}</small></div>}
+        {!own && <div className="stat"><span>Top ZTP types</span><small>{byType.map(([k, v]) => `${k} (${v})`).join(' · ') || '–'}</small></div>}
       </div>
-      {!rows.length ? <Empty>No errors logged for these dates.</Empty> : (
+      {!rows.length ? <Empty>No ZTP cases logged for these dates.</Empty> : (
         <div className="table-wrap"><table>
           <thead><tr><th>Date</th>{!own && <th>Agent</th>}<th>Campaign</th><th>Type</th><th>Severity</th><th>Source</th><th>Reference</th><th>Status</th></tr></thead>
           <tbody>{rows.map((r) => (
@@ -75,7 +75,7 @@ function ErrorForm({ me, scope, types, onClose, onSaved }) {
     try { must(await supabase.from('error_logs').insert({ ...f, error_type_id: f.error_type_id || null, financial_impact: f.financial_impact === '' ? null : Number(f.financial_impact), logged_by: me.id })); onSaved() } catch (e) { setErr(e.message) }
   }
   return (
-    <Modal title="Log an error" onClose={onClose}>
+    <Modal title="Log a ZTP case" onClose={onClose}>
       <div className="form2">
         <label>Campaign<CampaignSelect campaigns={scope?.campaigns || []} value={f.campaign_id} onChange={(v) => setF({ ...f, campaign_id: v, employee_id: '' })} all={false} /></label>
         <label>Agent<select value={f.employee_id} onChange={set('employee_id')}><option value="">Choose…</option>{agents.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select></label>
@@ -106,7 +106,7 @@ function ErrorDetail({ rec, me, canEdit, people, camps, typeById, onClose }) {
       {r.corrective_action && <><h4>Corrective action</h4><p className="pre">{r.corrective_action}</p></>}
       {r.agent_comment && <><h4>Agent's comment</h4><p className="pre">{r.agent_comment}</p></>}
       {r.employee_id === me.id && r.status === 'open' && <AgentResponse kind="error" record={r} onDone={onClose} />}
-      {canEdit && r.status !== 'closed' && <button className="secondary" onClick={() => upd({ status: 'closed' })}>Close this error</button>}
+      {canEdit && r.status !== 'closed' && <button className="secondary" onClick={() => upd({ status: 'closed' })}>Close this case</button>}
       <Err>{err}</Err>
     </Modal>
   )
@@ -118,12 +118,12 @@ function TypeList({ campaigns, onClose }) {
   const [n, setN] = useState({ name: '', campaign_id: '', default_severity: 'major' })
   const run = async (p) => { setErr(''); try { must(await p); reload() } catch (e) { setErr(e.message) } }
   return (
-    <Modal title="Error types" onClose={onClose}>
+    <Modal title="ZTP types" onClose={onClose}>
       <table><thead><tr><th>Type</th><th>Campaign</th><th>Default severity</th><th>Active</th></tr></thead><tbody>
         {(data || []).map((t) => <tr key={t.id}><td>{t.name}</td><td>{campaigns.find((c) => c.id === t.campaign_id)?.name || 'All'}</td><td>{SEV[t.default_severity]}</td><td><input type="checkbox" checked={t.active} onChange={(e) => run(supabase.from('error_types').update({ active: e.target.checked }).eq('id', t.id))} /></td></tr>)}
       </tbody></table>
       <div className="row">
-        <input placeholder="New error type" value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} />
+        <input placeholder="New ZTP type" value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} />
         <select value={n.campaign_id} onChange={(e) => setN({ ...n, campaign_id: e.target.value })}><option value="">All campaigns</option>{campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
         <select value={n.default_severity} onChange={(e) => setN({ ...n, default_severity: e.target.value })}>{Object.entries(SEV).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <button disabled={!n.name} onClick={() => { run(supabase.from('error_types').insert({ ...n, campaign_id: n.campaign_id || null })); setN({ ...n, name: '' }) }}>Add</button>
