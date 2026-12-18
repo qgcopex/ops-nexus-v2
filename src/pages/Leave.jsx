@@ -4,7 +4,7 @@ import { supabase, must } from '../lib/supabase'
 import { useLoad } from '../lib/useLoad'
 import { loadScope, byId } from '../lib/scope'
 import { today, dayLabel, addDays } from '../lib/format'
-import { parseCsv, downloadCsv } from '../lib/csv'
+import { parseCsv, downloadCsv, readCsvFile } from '../lib/csv'
 import { CampaignSelect, Err, Empty, Badge, Modal } from '../components/ui'
 
 const ST = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled' }
@@ -180,7 +180,7 @@ function Balances() {
       <details className="card"><summary>Upload credits by CSV</summary>
         <p className="muted small">Columns: employee_id, leave_type ({(data?.types || []).map((t) => t.key).join(', ')}), credits.</p>
         <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={'employee_id,leave_type,credits\n10234,vl,15\n10234,sl,15'} />
-        <div className="row"><input type="file" accept=".csv" onChange={async (e) => setText(await e.target.files[0].text())} /><button onClick={upload} disabled={!text}>Load</button></div>
+        <div className="row"><input type="file" accept=".csv" onChange={async (e) => setText(await readCsvFile(e.target.files[0]))} /><button onClick={upload} disabled={!text}>Load</button></div>
         {msg && <p className="ok">{msg}</p>}
       </details>
       <Err>{err}</Err>

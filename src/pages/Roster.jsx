@@ -4,7 +4,7 @@ import { supabase, must, adminUsers } from '../lib/supabase'
 import { useLoad } from '../lib/useLoad'
 import { loadScope, byId, ACTIVE } from '../lib/scope'
 import { STATUS_LABEL, roleText } from '../lib/format'
-import { parseCsv, downloadCsv } from '../lib/csv'
+import { parseCsv, downloadCsv, readCsvFile } from '../lib/csv'
 import { CampaignSelect, Err, Badge, Empty, Modal } from '../components/ui'
 
 const EDIT_FIELDS = 'id,employee_id,full_name,role,support_team,position,campaign_id,team_id,status,hire_date,end_date,site,mobile,personal_email,work_email,user_id'
@@ -175,7 +175,7 @@ function AddPeople({ data, me, onClose, onDone }) {
         <div>
           <p className="muted small">Paste rows with these columns (first row is the header). Role can be agent, campaign_manager, ops_manager, support, executive or admin{isAdmin ? '' : ' (you can add agents only)'}. Support needs support_team: qa, hr, training, wfm, it or other.</p>
           <textarea rows={8} value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={SAMPLE} />
-          <input type="file" accept=".csv" onChange={async (e) => setCsv(await e.target.files[0].text())} />
+          <input type="file" accept=".csv" onChange={async (e) => setCsv(await readCsvFile(e.target.files[0]))} />
         </div>
       )}
       <p className="muted small">Each person gets a one-time PIN to sign in with their Employee ID. You'll see the PINs next.</p>

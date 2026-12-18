@@ -32,3 +32,14 @@ export function downloadCsv(filename, rows) {
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
   a.download = filename; a.click()
 }
+
+// Read an uploaded CSV. Excel workbooks renamed to .csv can't be read as text, so say how to fix it.
+export async function readCsvFile(file) {
+  if (!file) return ''
+  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer())
+  if (head[0] === 0x50 && head[1] === 0x4b) {
+    window.alert(`"${file.name}" is an Excel workbook, not a CSV (even if the name ends in .csv).\n\nIn Excel: File › Save As (or Save a Copy) › choose "CSV UTF-8 (Comma delimited)", then upload that file.\nIn Google Sheets: File › Download › Comma-separated values (.csv).`)
+    return ''
+  }
+  return file.text()
+}

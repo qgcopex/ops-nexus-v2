@@ -4,7 +4,7 @@ import { supabase, must } from '../lib/supabase'
 import { useLoad } from '../lib/useLoad'
 import { loadScope, ACTIVE } from '../lib/scope'
 import { today } from '../lib/format'
-import { parseCsv, downloadCsv } from '../lib/csv'
+import { parseCsv, downloadCsv, readCsvFile } from '../lib/csv'
 import { CampaignSelect, Err, Empty, Badge, Modal } from '../components/ui'
 
 export default function Production() {
@@ -181,7 +181,7 @@ function Upload({ camp, metrics, people, me, onClose }) {
     <Modal title="Upload production" onClose={onClose}>
       <p className="muted small">Columns: employee_id, date (YYYY-MM-DD), kpi (name or code of the KPI), quantity. Existing numbers for the same person, KPI and day are replaced.</p>
       <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={`employee_id,date,kpi,quantity\n10234,${today()},${metrics[0]?.label || 'Claims worked'},85`} />
-      <input type="file" accept=".csv" onChange={async (e) => setText(await e.target.files[0].text())} />
+      <input type="file" accept=".csv" onChange={async (e) => setText(await readCsvFile(e.target.files[0]))} />
       <Err>{err}</Err>{msg && <p className="ok">{msg}</p>}
       <button onClick={go} disabled={!text}>Load</button>
     </Modal>
@@ -189,7 +189,7 @@ function Upload({ camp, metrics, people, me, onClose }) {
 }
 
 // Set up KPIs and daily targets for many campaigns at once from one CSV.
-const yes = (v, dflt) => { const t = String(v ?? '').trim().toLowerCase(); return t === '' ? dflt : ['yes', 'y', 'true', '1'].includes(t) }
+const yes = (v, dflt) => { const t = String(v ?? '').trim().toLowerCase(); return t === '' ? dflt : ['yes', 'y', 'true', '1', 'active', 'on', 'enabled'].includes(t) }
 const kpiKey = (label) => label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
 function BulkKpi({ campaigns, onClose }) {
   const [text, setText] = useState(''); const [out, setOut] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
@@ -233,7 +233,7 @@ function BulkKpi({ campaigns, onClose }) {
     <Modal title="Bulk KPI setup" onClose={onClose}>
       <p className="muted small">One row per campaign and KPI. Columns: campaign, kpi, daily_target (per agent per day), lower_is_better (yes/no, e.g. handle time), active (yes/no). A KPI that already exists on that campaign (same name) is updated, so it's safe to re-upload.</p>
       <div className="row"><button className="secondary" onClick={template}>Download template</button>
-        <input type="file" accept=".csv" onChange={async (e) => { const f = e.target.files[0]; if (f) { setText(await f.text()); setOut(null) } }} />
+        <input type="file" accept=".csv" onChange={async (e) => { const f = e.target.files[0]; if (f) { setText(await readCsvFile(f)); setOut(null) } }} />
         {rows.length > 0 && <span className="muted small">{rows.length} rows ready</span>}</div>
       <Err>{err}</Err>
       {out && <><p className={bad ? 'error' : 'ok'}>{out.length - bad} saved{bad ? `, ${bad} need fixing` : ''}.</p>

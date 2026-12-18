@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { supabase, must, adminUsers } from '../lib/supabase'
-import { parseCsv, downloadCsv } from '../lib/csv'
+import { parseCsv, downloadCsv, readCsvFile } from '../lib/csv'
 import { Err } from '../components/ui'
 
 // Admin bulk import: one CSV per kind. Each upload is safe to re-run:
@@ -119,7 +119,7 @@ function Section({ kind }) {
       <div className="row between"><h3>{cfg.title}</h3><button className="secondary" onClick={() => downloadCsv(`template-${kind}.csv`, cfg.template)}>Download template</button></div>
       <p className="muted small">{cfg.help}</p>
       <div className="row">
-        <input type="file" accept=".csv" onChange={async (e) => { const f = e.target.files[0]; if (f) { setText(await f.text()); setResults(null) } }} />
+        <input type="file" accept=".csv" onChange={async (e) => { const f = e.target.files[0]; if (f) { setText(await readCsvFile(f)); setResults(null) } }} />
         {rows.length > 0 && <span className="muted small">{rows.length} rows ready</span>}
         <button onClick={run} disabled={!rows.length || busy}>{busy ? 'Importing…' : 'Import'}</button>
       </div>
