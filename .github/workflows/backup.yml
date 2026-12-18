@@ -1,0 +1,88 @@
+# Daily keep-awake check and weekly backup of the OPS Nexus database and uploaded files.
+# Runs every day at 2:00 AM Manila. The full backup runs on Sundays, or any time you press "Run workflow".
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL       Supabase > Connect > Session pooler connection string, with the database password filled in
+#   SUPABASE_SECRET_KEY   Supabase > Project Settings > API Keys > a secret key (sb_secret_...)
+# Backups are kept as a downloadable zip on the workflow run for 90 days. See docs/BACKUP.md.
+name: Backup and keep awake
+
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: backup
+
+env:
+  SUPABASE_URL: https://qdzyqcmjtgiihvfkiqhk.supabase.co
+  SUPABASE_PUBLISHABLE_KEY: sb_publishable_cwmxG0njA-ZskTf9cXGTZQ_gZhA48S-
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+    steps:
+      - name: Check the secrets are set
+        run: |
+          test -n "$DB_URL" || { echo "::error::Add the SUPABASE_DB_URL secret (see docs/BACKUP.md)"; exit 1; }
+
+      - name: Keep the database awake
+        run: |
+          psql "$DB_URL" -tAc "select 'awake at ' || now() || ', employees: ' || count(*) from employees"
+          curl -s -o /dev/null -w "API answered %{http_code}\n" "$SUPABASE_URL/rest/v1/tools?select=key&limit=1" -H "apikey: $SUPABASE_PUBLISHABLE_KEY"
+
+      - name: Is this a backup day?
+        id: day
+        run: |
+          if [ "$(TZ=Asia/Manila date +%u)" = "7" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "Not Sunday in Manila; backup skipped."; fi
+
+      - uses: supabase/setup-cli@v1
+        if: steps.day.outputs.run == 'true'
+        with:
+          version: latest
+
+      - name: Back up the database (roles, structure, data)
+        if: steps.day.outputs.run == 'true'
+        run: |
+          mkdir -p backup/database
+          supabase db dump --db-url "$DB_URL" -f backup/database/roles.sql --role-only
+          supabase db dump --db-url "$DB_URL" -f backup/database/schema.sql
+          supabase db dump --db-url "$DB_URL" -f backup/database/data.sql --use-copy --data-only
+          ls -la backup/database
+
+      - name: Back up uploaded files (SOP / knowledge base documents)
+        if: steps.day.outputs.run == 'true'
+        run: |
+          mkdir -p backup/files
+          if [ -z "$SECRET_KEY" ]; then echo "::warning::SUPABASE_SECRET_KEY not set; uploaded files were not backed up"; exit 0; fi
+          psql "$DB_URL" -tA -F $'\t' -c "select bucket_id, name from storage.objects order by bucket_id, name" > objects.tsv
+          n=0; fail=0
+          while IFS=$'\t' read -r bucket name; do
+            [ -z "$name" ] && continue
+            mkdir -p "backup/files/$bucket/$(dirname "$name")"
+            enc=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$name")
+            if curl -sf -o "backup/files/$bucket/$name" "$SUPABASE_URL/storage/v1/object/$bucket/$enc" -H "apikey: $SECRET_KEY" -H "Authorization: Bearer $SECRET_KEY"; then n=$((n+1)); else fail=$((fail+1)); echo "::warning::Could not download $bucket/$name"; fi
+          done < objects.tsv
+          echo "Files backed up: $n, failed: $fail"
+
+      - name: Pack the backup
+        if: steps.day.outputs.run == 'true'
+        run: |
+          stamp=$(TZ=Asia/Manila date +%Y-%m-%d)
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          (cd backup && zip -qr "../ops-nexus-backup-$stamp.zip" .)
+          ls -la "ops-nexus-backup-$stamp.zip"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.day.outputs.run == 'true'
+        with:
+          name: ops-nexus-backup-${{ env.STAMP }}
+          path: ops-nexus-backup-${{ env.STAMP }}.zip
+          retention-days: 90
+          compression-level: 0
