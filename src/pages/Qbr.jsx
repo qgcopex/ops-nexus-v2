@@ -76,7 +76,7 @@ const rowTot = (x) => (x ? { hc: Number(x.headcount || 0), att: x.att_pct, perf:
   ztp: Number(x.ztp_count || 0), ztpc: Number(x.ztp_critical || 0), esc: Number(x.esc_open || 0), absent: Number(x.att_absent || 0), ncns: Number(x.att_ncns || 0) } : null)
 
 async function buildMetrics(r, scope, accById) {
-  const people = byId(scope.people)
+  const people = byId(scope.allPeople)
   const camps = reviewCampaigns(r, scope)
   const ids = camps.map((c) => c.id)
   const pq = prevPeriod(r.cadence || 'qbr', r.period_start)
@@ -98,7 +98,7 @@ export default function Qbr() {
   const [open, setOpen] = useState(null); const [adding, setAdding] = useState(false); const [acct, setAcct] = useState(''); const [cad, setCad] = useState(''); const [kind, setKind] = useState('')
   const accById = byId(accounts.data)
   const myAccounts = (accounts.data || []).filter((a) => (scope.data?.campaigns || []).some((c) => c.account_id === a.id))
-  const people = byId(scope.data?.people)
+  const people = byId(scope.data?.allPeople)
   const rows = (data || []).filter((r) => (!acct || r.account_id === acct) && (!cad || r.cadence === cad) && (!kind || (kind === 'manager') === !!r.manager_id))
   return (
     <div>
@@ -193,7 +193,7 @@ function QbrView({ id, me, canEdit, scope, accById, onClose }) {
         <p className="muted small">Write the story here. It appears in the review below.</p>
         {NARRATIVE.map(([k, label, ph]) => <label key={k}>{label}<textarea rows={3} value={form[k]} onChange={(e) => setF({ ...form, [k]: e.target.value })} placeholder={ph} /></label>)}
       </div>}
-      {!m?.cur ? <p className="muted">{live.error ? '' : r.status === 'final' ? 'This review has no saved numbers. Reopen it as a draft to rebuild them.' : 'Building the numbers…'}</p> : <QbrDocument r={{ ...r, ...form }} m={m} client={accById[r.account_id]?.name} people={byId(scope?.people)} />}
+      {!m?.cur ? <p className="muted">{live.error ? '' : r.status === 'final' ? 'This review has no saved numbers. Reopen it as a draft to rebuild them.' : 'Building the numbers…'}</p> : <QbrDocument r={{ ...r, ...form }} m={m} client={accById[r.account_id]?.name} people={byId(scope?.allPeople)} />}
     </Modal>
   )
 }

@@ -23,7 +23,7 @@ export default function Errors() {
     rows: must(await supabase.from('error_logs').select('*').gte('error_date', from).lte('error_date', to).order('error_date', { ascending: false }).limit(1000)),
     types: must(await supabase.from('error_types').select('*').order('name')),
   }), [from, to])
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns); const typeById = byId(data?.types)
+  const people = byId(scope.data?.allPeople); const camps = byId(scope.data?.allCampaigns); const typeById = byId(data?.types)
   const rows = useMemo(() => (data?.rows || []).filter((r) => (!camp || r.campaign_id === camp) && (!sev || r.severity === sev)), [data, camp, sev])
   const byType = useMemo(() => Object.entries(rows.reduce((a, r) => { const k = typeById[r.error_type_id]?.name || 'Other'; a[k] = (a[k] || 0) + 1; return a }, {})).sort((a, b) => b[1] - a[1]).slice(0, 5), [rows, data])
   const impact = rows.reduce((s, r) => s + Number(r.financial_impact || 0), 0)

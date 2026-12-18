@@ -19,7 +19,7 @@ export default function Requests() {
   const { data, error, reload } = useLoad(() => supabase.from('access_requests').select('*').order('created_at', { ascending: false }).limit(1000).then(must), [])
   const [view, setView] = useState('open'); const [camp, setCamp] = useState(''); const [q, setQ] = useState('')
   const [open, setOpen] = useState(null); const [adding, setAdding] = useState(false)
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns)
+  const people = byId(scope.data?.allPeople); const camps = byId(scope.data?.allCampaigns)
   const name = (id) => people[id]?.full_name || (id === me.id ? me.full_name : '–')
   const mineToAct = (r) => (r.status === 'pending_manager' && isMgr && r.employee_id !== me.id) || (r.status === 'pending_it' && isIT)
   const rows = useMemo(() => (data || []).filter((r) => (view === 'all' || (view === 'open' ? ['pending_manager', 'pending_it'].includes(r.status) : view === 'mine' ? mineToAct(r) : r.status === view))

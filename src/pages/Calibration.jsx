@@ -46,7 +46,7 @@ export default function Calibration() {
   }), [])
   const [view, setView] = useState('mine'); const [camp, setCamp] = useState('')
   const [open, setOpen] = useState(null); const [adding, setAdding] = useState(false)
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns); const forms = byId(data?.forms)
+  const people = byId(scope.data?.allPeople); const camps = byId(scope.data?.allCampaigns); const forms = byId(data?.forms)
   const name = (id) => people[id]?.full_name || (id === me.id ? me.full_name : '–')
   const partsOf = (sid) => (data?.parts || []).filter((p) => p.session_id === sid)
   const myPart = (sid) => partsOf(sid).find((p) => p.employee_id === me.id)

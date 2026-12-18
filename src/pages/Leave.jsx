@@ -103,7 +103,7 @@ function Approvals({ canDecide }) {
     reqs: must(await supabase.from('leave_requests').select('*').order('start_date', { ascending: true }).limit(1000)),
     types: must(await supabase.from('leave_types').select('key,label')),
   }), [])
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns)
+  const people = byId(scope.data?.allPeople); const camps = byId(scope.data?.allCampaigns)
   const typeLabel = Object.fromEntries((data?.types || []).map((t) => [t.key, t.label]))
   const rows = useMemo(() => (data?.reqs || []).filter((r) => r.employee_id !== me.id && (!status || r.status === status) && (!camp || people[r.employee_id]?.campaign_id === camp)), [data, status, camp, scope.data])
   const d0 = today(); const d6 = addDays(d0, 6)

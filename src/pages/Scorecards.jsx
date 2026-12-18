@@ -25,27 +25,28 @@ export default function Scorecards() {
   const { data, error, reload } = useLoad(async () => {
     const f = (q) => own ? q.eq('employee_id', me.id) : q
     const [prod, qa, att, errs, w] = await Promise.all([
-      f(supabase.from('productivity_daily').select('employee_id,metric_id,quantity,daily_target').gte('work_date', from).lte('work_date', to)).then(must),
-      f(supabase.from('qa_audits').select('employee_id,score').gte('audit_date', from).lte('audit_date', to)).then(must),
-      f(supabase.from('attendance_logs').select('employee_id,status').gte('work_date', from).lte('work_date', to)).then(must),
-      f(supabase.from('error_logs').select('employee_id,status').gte('error_date', from).lte('error_date', to)).then(must),
+      f(supabase.from('productivity_daily').select('employee_id,campaign_id,metric_id,quantity,daily_target').gte('work_date', from).lte('work_date', to)).then(must),
+      f(supabase.from('qa_audits').select('employee_id,campaign_id,score').gte('audit_date', from).lte('audit_date', to)).then(must),
+      f(supabase.from('attendance_logs').select('employee_id,campaign_id,status').gte('work_date', from).lte('work_date', to)).then(must),
+      f(supabase.from('error_logs').select('employee_id,campaign_id,status').gte('error_date', from).lte('error_date', to)).then(must),
       supabase.from('scorecard_weights').select('*').then(must),
     ])
     return { prod, qa, att, errs, weights: byId(w.map((x) => ({ ...x, id: x.campaign_id }))) }
   }, [month, own])
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns)
+  const people = byId(scope.data?.allPeople); const camps = byId(scope.data?.allCampaigns)
 
   const rows = useMemo(() => {
     if (!data || !scope.data) return []
     const acc = {}
-    const get = (id) => acc[id] ||= { prod: {}, qa: [], days: 0, present: 0, errors: 0 }
-    for (const r of data.prod) { if (!r.daily_target) continue; const m = get(r.employee_id).prod[r.metric_id] ||= { q: 0, t: 0 }; m.q += Number(r.quantity); m.t += Number(r.daily_target) }
-    for (const r of data.qa) if (r.score != null) get(r.employee_id).qa.push(Number(r.score))
-    for (const r of data.att) { const a = get(r.employee_id); if (!['rest_day', 'on_leave'].includes(r.status)) a.days++; if (['present', 'late', 'undertime', 'half_day'].includes(r.status)) a.present++ }
-    for (const r of data.errs) if (r.status !== 'disputed') get(r.employee_id).errors++
-    return Object.entries(acc).map(([id, a]) => {
-      const p = people[id]; if (!p || (camp && p.campaign_id !== camp)) return null
-      const w = { ...DEFAULT_W, ...(data.weights[p.campaign_id] || {}) }
+    // One row per person per campaign: a record counts for the campaign it happened in, so moves don't mix campaigns.
+    const get = (r) => { const cid = r.campaign_id || people[r.employee_id]?.campaign_id || ''; return acc[`${r.employee_id}|${cid}`] ||= { id: r.employee_id, cid, prod: {}, qa: [], days: 0, present: 0, errors: 0 } }
+    for (const r of data.prod) { if (!r.daily_target) continue; const m = get(r).prod[r.metric_id] ||= { q: 0, t: 0 }; m.q += Number(r.quantity); m.t += Number(r.daily_target) }
+    for (const r of data.qa) if (r.score != null) get(r).qa.push(Number(r.score))
+    for (const r of data.att) { const a = get(r); if (!['rest_day', 'on_leave'].includes(r.status)) a.days++; if (['present', 'late', 'undertime', 'half_day'].includes(r.status)) a.present++ }
+    for (const r of data.errs) if (r.status !== 'disputed') get(r).errors++
+    return Object.values(acc).map((a) => {
+      const id = a.id; const p = people[id]; if (!p || (camp && a.cid !== camp)) return null
+      const w = { ...DEFAULT_W, ...(data.weights[a.cid] || {}) }
       const ms = Object.values(a.prod)
       const parts = {
         productivity: ms.length ? ms.reduce((s, m) => s + (100 * m.q) / m.t, 0) / ms.length : null,
@@ -55,7 +56,7 @@ export default function Scorecards() {
       }
       let tw = 0, sum = 0
       for (const k of ['productivity', 'quality', 'attendance', 'errors']) if (parts[k] != null) { const c = Math.min(parts[k], 120); sum += c * Number(w[k]); tw += Number(w[k]) }
-      return { id, name: p.full_name, employee_id: p.employee_id, campaign: camps[p.campaign_id]?.name, ...parts, errorCount: a.errors, audits: a.qa.length, overall: tw ? sum / tw : null }
+      return { id, key: `${id}|${a.cid}`, name: p.full_name, employee_id: p.employee_id, campaign: camps[a.cid]?.name, moved: a.cid !== p.campaign_id, ...parts, errorCount: a.errors, audits: a.qa.length, overall: tw ? sum / tw : null }
     }).filter(Boolean).sort((x, y) => (y.overall ?? -1) - (x.overall ?? -1))
   }, [data, scope.data, camp])
 
@@ -70,13 +71,13 @@ export default function Scorecards() {
         {!own && <button className="secondary" onClick={exportRows} disabled={!rows.length}>Export CSV</button>}
       </div>
       <Err>{error || scope.error}</Err>
-      {own ? (rows[0] ? <MyCard r={rows[0]} /> : <Empty>No data for this month yet.</Empty>) : !rows.length ? <Empty>No data for this month yet.</Empty> : (
+      {own ? (rows.length ? rows.map((r) => <div key={r.key}>{rows.length > 1 && <h3>{r.campaign}</h3>}<MyCard r={r} /></div>) : <Empty>No data for this month yet.</Empty>) : !rows.length ? <Empty>No data for this month yet.</Empty> : (
         <>
           <div className="stats">{['Exceeds', 'Meets', 'Needs improvement', 'Below expectations'].map((k) => <div key={k} className="stat"><span>{k}</span><b>{rows.filter((r) => rating(r.overall)?.[0] === k).length}</b></div>)}</div>
           <div className="table-wrap"><table>
             <thead><tr><th>#</th><th>Name</th><th>Performance</th><th>Quality</th><th>Attendance</th><th>ZTP</th><th>Overall</th><th>Rating</th></tr></thead>
             <tbody>{rows.map((r, i) => { const rt = rating(r.overall); return (
-              <tr key={r.id}><td>{i + 1}</td><td>{r.name}{!camp && <div className="muted small">{r.campaign}</div>}</td>
+              <tr key={r.key}><td>{i + 1}</td><td>{r.name}{(!camp || r.moved) && <div className="muted small">{r.campaign}{r.moved ? ' (earlier campaign)' : ''}</div>}</td>
                 <td>{pct(r.productivity)}</td><td>{pct(r.quality)}<div className="muted small">{r.audits} audits</div></td><td>{pct(r.attendance)}</td><td>{r.errorCount}</td>
                 <td><strong>{pct(r.overall)}</strong></td><td>{rt && <Badge kind={rt[1]}>{rt[0]}</Badge>}</td></tr>
             ) })}</tbody>

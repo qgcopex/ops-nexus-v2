@@ -22,7 +22,7 @@ export default function Quality() {
     audits: must(await supabase.from('qa_audits').select('*').gte('audit_date', from).lte('audit_date', to).order('audit_date', { ascending: false }).limit(1000)),
     forms: must(await supabase.from('qa_forms').select('*').order('name')),
   }), [from, to])
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns); const formsById = byId(data?.forms)
+  const people = byId(scope.data?.allPeople); const camps = byId(scope.data?.allCampaigns); const formsById = byId(data?.forms)
   const rows = useMemo(() => (data?.audits || []).filter((a) => (!camp || a.campaign_id === camp) && (!status || a.status === status)), [data, camp, status])
   const avg = rows.length ? rows.reduce((s, a) => s + Number(a.score || 0), 0) / rows.length : null
   const passed = rows.filter((a) => Number(a.score) >= (formsById[a.form_id]?.passing_score ?? 90)).length

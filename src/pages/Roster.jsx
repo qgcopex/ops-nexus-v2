@@ -3,7 +3,7 @@ import { useAuth } from '../lib/auth'
 import { supabase, must, adminUsers } from '../lib/supabase'
 import { useLoad } from '../lib/useLoad'
 import { loadScope, byId, ACTIVE } from '../lib/scope'
-import { STATUS_LABEL, roleText } from '../lib/format'
+import { STATUS_LABEL, roleText, fmtDateTime } from '../lib/format'
 import { parseCsv, downloadCsv, readCsvFile } from '../lib/csv'
 import { CampaignSelect, Err, Badge, Empty, Modal } from '../components/ui'
 
@@ -26,11 +26,13 @@ export default function Roster() {
   const [pins, setPins] = useState(null)
 
   const camps = byId(data?.allCampaigns); const teams = byId(data?.teams); const peopleById = byId(data?.people)
+  const isMgr = ['campaign_manager', 'ops_manager'].includes(me.role)
+  const mine = useMemo(() => new Set((data?.campaigns || []).map((c) => c.id)), [data])
   const rows = useMemo(() => (data?.people || []).filter((p) =>
-    (!camp || p.campaign_id === camp) &&
+    (!camp || p.campaign_id === camp) && (!isMgr || p.role !== 'agent' || mine.has(p.campaign_id)) &&
     (status === 'all' || (status === 'current' ? ACTIVE.includes(p.status) : p.status === status)) &&
     (!q || `${p.full_name} ${p.employee_id}`.toLowerCase().includes(q.toLowerCase()))
-  ), [data, camp, status, q])
+  ), [data, camp, status, q, isMgr, mine])
 
   if (access('roster') === 'own') return <MyProfile me={me} camps={camps} teams={teams} />
 
@@ -130,7 +132,8 @@ function EditPerson({ person, data, me, onClose, onSaved, onPin }) {
         <label>Personal email<input value={f.personal_email || ''} onChange={set('personal_email')} /></label>
         <label>Work email<input value={f.work_email || ''} onChange={set('work_email')} /></label>
       </div>
-      <p className="muted small">Setting Resigned or Terminated turns their login off. Role changes are made by an Admin in the Admin console.</p>
+      <p className="muted small">Setting Resigned or Terminated turns their login off. Role changes are made by an Admin in the Admin console. Moving someone to another campaign keeps their history: past records stay with the old campaign, and the new manager can read (not edit) them.</p>
+      <MoveHistory person={person} camps={byId(data.allCampaigns)} people={byId(data.people)} />
       <Err>{err}</Err>
       <div className="row"><button onClick={save} disabled={busy}>Save</button>{canLogin && <button className="secondary" onClick={resetPin} disabled={busy}>{person.user_id ? 'Reset PIN' : 'Create login'}</button>}</div>
     </Modal>
@@ -215,5 +218,17 @@ function Teams({ data, onClose }) {
       <div className="row"><input placeholder="New team name" value={name} onChange={(e) => setName(e.target.value)} /><button onClick={add} disabled={!name || !camp}>Add team</button></div>
       <Err>{err}</Err>
     </Modal>
+  )
+}
+
+// Campaign moves for one person, newest first.
+function MoveHistory({ person, camps, people }) {
+  const { data } = useLoad(() => supabase.from('employee_moves').select('from_campaign,to_campaign,moved_at,moved_by').eq('employee_id', person.id).order('moved_at', { ascending: false }).then(must), [person.id])
+  if (!data?.length) return null
+  return (
+    <div className="card small">
+      <b>Campaign history</b>
+      <ul className="moves">{data.map((m, i) => <li key={i}>{fmtDateTime(m.moved_at)}: moved from <b>{camps[m.from_campaign]?.name || 'no campaign'}</b> to <b>{camps[m.to_campaign]?.name || 'no campaign'}</b>{m.moved_by && people[m.moved_by] ? ` by ${people[m.moved_by].full_name}` : ''}</li>)}</ul>
+    </div>
   )
 }

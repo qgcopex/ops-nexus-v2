@@ -11,12 +11,14 @@ export async function loadScope() {
     supabase.from('campaign_staff').select('campaign_id,employee_id').then(must),
   ])
   const me = Array.isArray(meRes.data) ? meRes.data[0] : meRes.data
-  let list = campaigns
+  let list = campaigns; let current = people
   if (me && ['campaign_manager', 'ops_manager'].includes(me.role)) {
     const mine = new Set(staff.filter((s) => s.employee_id === me.id).map((s) => s.campaign_id))
     list = campaigns.filter((c) => mine.has(c.id))
+    // Agents who moved out of my campaigns stay readable for past reports (allPeople) but drop out of today's lists (people).
+    current = people.filter((p) => p.role !== 'agent' || p.id === me.id || mine.has(p.campaign_id))
   }
-  return { campaigns: list, allCampaigns: campaigns, teams, people, staff }
+  return { campaigns: list, allCampaigns: campaigns, teams, people: current, allPeople: people, staff }
 }
 
 export const byId = (list) => Object.fromEntries((list || []).map((x) => [x.id, x]))

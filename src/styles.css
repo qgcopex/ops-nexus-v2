@@ -218,3 +218,4 @@ table.qbr-table th, table.qbr-table td { border-bottom: 1px solid #e2e8f0; paddi
 @media print { .qbr-kpi b { font-size: 15pt; } .qbr-kpis { gap: 6px; } table.qbr-table { font-size: 8.5pt; } .qbr-kpi, .qbr-table tr { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .br-camp { break-inside: avoid; }
 @media print { .br-camp.first { break-before: page; } }
+.moves { margin: 4px 0 0; padding-left: 18px; } .moves li { margin: 2px 0; }

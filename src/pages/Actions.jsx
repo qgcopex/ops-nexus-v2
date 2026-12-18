@@ -19,7 +19,7 @@ export default function Actions() {
   const { data, error, reload } = useLoad(() => supabase.from('action_items').select('*').order('due_date', { ascending: true, nullsFirst: false }).limit(2000).then(must), [])
   const [view, setView] = useState('mine'); const [camp, setCamp] = useState(''); const [pri, setPri] = useState(''); const [q, setQ] = useState('')
   const [edit, setEdit] = useState(null)
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns)
+  const people = byId(scope.data?.allPeople); const camps = byId(scope.data?.allCampaigns)
   const name = (id) => people[id]?.full_name || (id === me.id ? me.full_name : '–')
   const isOpen = (a) => ['open', 'in_progress'].includes(a.status)
   const overdue = (a) => isOpen(a) && a.due_date && a.due_date < today()

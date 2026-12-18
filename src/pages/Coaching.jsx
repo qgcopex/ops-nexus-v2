@@ -30,7 +30,7 @@ export default function Coaching() {
     const checks = await Promise.all(val.map((r) => supabase.rpc('can_validate_coaching', { cid: r.campaign_id, coach: r.coach_id, emp: r.employee_id }).then((x) => (x.data ? r.id : null))))
     return { logs, canValidate: new Set(checks.filter(Boolean)) }
   }, [])
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns)
+  const people = byId(scope.data?.allPeople); const camps = byId(scope.data?.allCampaigns)
   const nameOf = (r) => people[r.employee_id]?.full_name || r.employee_snapshot?.full_name || (r.employee_id === me.id ? me.full_name : '–')
   const waitingOnMe = (r) => (r.status === 'draft' && r.coach_id === me.id) || (r.status === 'pending_employee' && r.employee_id === me.id) || (r.status === 'pending_validation' && data?.canValidate.has(r.id))
   const rows = useMemo(() => (data?.logs || []).filter((r) => (!camp || r.campaign_id === camp) && (!type || r.type === type)

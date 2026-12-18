@@ -22,21 +22,23 @@ export default function Dashboard() {
   const scope = useLoad(() => loadScope(), [])
   const { data, error } = useLoad(async () => {
     let p = supabase.from('productivity_daily').select('work_date,campaign_id,employee_id,metric_id,metric,quantity,daily_target').gte('work_date', from).lte('work_date', to)
-    let a = supabase.from('attendance_logs').select('employee_id,status,paid_hours,productive_hours,minutes_late').gte('work_date', from).lte('work_date', to)
+    let a = supabase.from('attendance_logs').select('employee_id,campaign_id,status,paid_hours,productive_hours,minutes_late').gte('work_date', from).lte('work_date', to)
     if (own) { p = p.eq('employee_id', me.id); a = a.eq('employee_id', me.id) }
     const [prod, att] = await Promise.all([p.then(must), a.then(must)])
     return { prod, att }
   }, [from, to, own])
 
-  const people = byId(scope.data?.people); const camps = byId(scope.data?.allCampaigns)
-  const inCamp = (empId) => !camp || people[empId]?.campaign_id === camp
+  const people = byId(scope.data?.allPeople); const camps = byId(scope.data?.allCampaigns)
+  // A record counts for the campaign it happened in (people who moved keep their history with the old campaign).
+  const recCamp = (r) => r.campaign_id || people[r.employee_id]?.campaign_id
+  const inCamp = (r) => !camp || recCamp(r) === camp
 
   const view = useMemo(() => {
     if (!data) return null
     const metrics = {}; const agents = {}; const byCamp = {}
     for (const r of data.prod) {
-      if (!inCamp(r.employee_id)) continue
-      const a = agents[r.employee_id] ||= { prod: {}, paid: 0, productive: 0, days: 0, present: 0, lates: 0 }
+      if (!inCamp(r)) continue
+      const a = agents[`${r.employee_id}|${recCamp(r)}`] ||= { prod: {}, paid: 0, productive: 0, days: 0, present: 0, lates: 0 }
       const m = a.prod[r.metric_id] ||= { qty: 0, target: 0 }
       m.qty += Number(r.quantity); if (r.daily_target) m.target += Number(r.daily_target)
       metrics[r.metric_id] = { label: r.metric, campaign_id: r.campaign_id }
@@ -44,18 +46,19 @@ export default function Dashboard() {
       c.qty += Number(r.quantity); if (r.daily_target) c.target += Number(r.daily_target)
     }
     for (const l of data.att) {
-      if (!inCamp(l.employee_id)) continue
-      const a = agents[l.employee_id] ||= { prod: {}, paid: 0, productive: 0, days: 0, present: 0, lates: 0 }
+      if (!inCamp(l)) continue
+      const a = agents[`${l.employee_id}|${recCamp(l)}`] ||= { prod: {}, paid: 0, productive: 0, days: 0, present: 0, lates: 0 }
       a.paid += Number(l.paid_hours || 0); a.productive += Number(l.productive_hours || 0)
       if (!['rest_day', 'on_leave'].includes(l.status)) a.days++
       if (['present', 'late', 'undertime', 'half_day'].includes(l.status)) a.present++
       if (l.minutes_late > 0 || l.status === 'late') a.lates++
-      const cid = people[l.employee_id]?.campaign_id
+      const cid = recCamp(l)
       if (cid) { const c = byCamp[cid] ||= { qty: 0, target: 0, paid: 0, productive: 0, days: 0, present: 0 }; c.paid += Number(l.paid_hours || 0); c.productive += Number(l.productive_hours || 0); if (!['rest_day', 'on_leave'].includes(l.status)) c.days++; if (['present', 'late', 'undertime', 'half_day'].includes(l.status)) c.present++ }
     }
-    const agentRows = Object.entries(agents).map(([id, a]) => {
+    const agentRows = Object.entries(agents).map(([key, a]) => {
+      const [id, cid] = key.split('|')
       const ms = Object.values(a.prod).filter((m) => m.target > 0)
-      return { id, name: people[id]?.full_name || '(not in your scope)', campaign: camps[people[id]?.campaign_id]?.name, prod: a.prod,
+      return { id, key, name: people[id]?.full_name || '(not in your scope)', campaign: camps[cid]?.name, moved: cid && people[id] && people[id].campaign_id !== cid, prod: a.prod,
         toTarget: ms.length ? ms.reduce((s, m) => s + (100 * m.qty) / m.target, 0) / ms.length : null,
         util: a.paid > 0 ? (100 * a.productive) / a.paid : null, att: a.days ? (100 * a.present) / a.days : null, lates: a.lates }
     }).sort((x, y) => (y.toTarget ?? -1) - (x.toTarget ?? -1))
@@ -97,7 +100,7 @@ export default function Dashboard() {
         <><h3>{own ? 'Detail' : 'By agent'}</h3><div className="table-wrap"><table>
           <thead><tr><th>Name</th>{metricCols.map(([id, m]) => <th key={id}>{m.label}</th>)}<th>% to target</th><th>Utilization</th><th>Attendance</th><th>Lates</th></tr></thead>
           <tbody>{view.agentRows.map((r) => (
-            <tr key={r.id}><td>{r.name}{!camp && !own && <div className="muted small">{r.campaign}</div>}</td>
+            <tr key={r.key}><td>{r.name}{((!camp && !own) || r.moved) && <div className="muted small">{r.campaign}{r.moved ? ' (earlier campaign)' : ''}</div>}</td>
               {metricCols.map(([id]) => <td key={id}>{r.prod[id] ? <>{r.prod[id].qty}{r.prod[id].target ? <span className="muted small"> / {r.prod[id].target}</span> : null}</> : ''}</td>)}
               <td><Bar v={r.toTarget} /></td><td><Bar v={r.util} /></td><td>{pct(r.att)}</td><td>{r.lates || ''}</td></tr>
           ))}</tbody>
