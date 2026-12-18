@@ -10,14 +10,14 @@ export default function Layout() {
   const [open, setOpen] = useState(false)
   const loc = useLocation()
   useEffect(() => { loadTasks() }, [loc.pathname, loadTasks])
-  const waiting = (tasks.draft || 0) + (tasks.sign || 0) + (tasks.validate || 0)
+  const badge = { coaching: (tasks.draft || 0) + (tasks.sign || 0) + (tasks.validate || 0), requests: (tasks.approve_request || 0) + (tasks.fulfil_request || 0), actions: tasks.my_actions_due || 0 }
   return (
     <div className="shell">
       <aside className={open ? 'open' : ''}>
         <div className="brand"><img src="/logo-mark.png" alt="" /><div>OPS NEXUS<small>TRUALLIANT</small></div></div>
         <nav onClick={() => setOpen(false)}>
           <NavLink to="/" end>Home</NavLink>
-          {tools.map((t) => <NavLink key={t.key} to={toolPath(t.key)}>{t.label}{t.key === 'coaching' && waiting > 0 && <span className="nav-badge" title="Waiting for you">{waiting}</span>}</NavLink>)}
+          {tools.map((t) => <NavLink key={t.key} to={toolPath(t.key)}>{t.label}{(badge[t.key] || 0) > 0 && <span className="nav-badge" title="Waiting for you">{badge[t.key]}</span>}</NavLink>)}
           {me.role === 'admin' && <NavLink to="/admin">Admin console</NavLink>}
         </nav>
         <div className="me">

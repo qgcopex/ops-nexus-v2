@@ -1,6 +1,6 @@
 # OPS Nexus v2
 
-Trualliant's operations tools, rebuilt. Tier 1: Roster, Scheduling, Attendance, Production, Productivity dashboard, Escalations. Tier 2: Quality audits, Error log, Scorecards, Leave, Coaching. Plus an Admin console with bulk import.
+Trualliant's operations tools, rebuilt. Tier 1: Roster, Scheduling, Attendance, Production, Productivity dashboard, Escalations. Tier 2: Quality audits, ZTP log, Scorecards, Leave, Coaching. Tier 3: Executive dashboard, Client profiles, SOP / Knowledge base, Access requests, Action items. Plus an Admin console with bulk import.
 
 ## How it fits together
 - **Website**: https://trualliant.opsnexus.workers.dev, React + Vite, hosted free on Cloudflare (build `npm run build`, output `dist`, settings in `wrangler.jsonc`).
@@ -34,6 +34,18 @@ Tier 2:
 | Coaching | own (acknowledge/dispute) | edit | hidden (QA, Training: edit; HR: view) | view |
 
 Approved leave automatically marks those working days "On leave" in Attendance.
+
+Tier 3:
+
+| Tool | Agent | Campaign Mgr | Ops Mgr | Support | Executive |
+|---|---|---|---|---|---|
+| Executive dashboard | hidden | view (own campaigns) | view (own campaigns) | hidden | view |
+| Client profiles | hidden | view (own clients) | edit (own clients) | view | view |
+| SOP / Knowledge base | read + confirm | edit (own campaigns) | edit (own campaigns) | read (QA, Training: edit, incl. company-wide) | read |
+| Access requests | own (raise) | approve for own campaigns | approve for own campaigns | own (IT: set up / reject) | own |
+| Action items | own | edit (assign) | edit (assign) | own | edit (assign) |
+
+Access request flow: requester raises it -> campaign manager approves (skipped when a manager raises it) -> IT marks it done. Admin can do every step.
 
 ## Adding later tiers
 1. Add a row to `tools` (key, label, tier) and rows to `role_tools`.

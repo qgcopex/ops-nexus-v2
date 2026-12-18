@@ -30,8 +30,8 @@ export function AuthProvider({ children }) {
   // Coaching logs waiting on the signed-in person: drafts to sign, logs to sign as employee, logs to validate.
   const loadTasks = useCallback(async () => {
     if (!session) { setTasks({}); return }
-    const { data } = await supabase.rpc('my_coaching_tasks')
-    setTasks(Object.fromEntries((data || []).map((r) => [r.step, Number(r.n)])))
+    const [a, b] = await Promise.all([supabase.rpc('my_coaching_tasks'), supabase.rpc('my_tier3_tasks')])
+    setTasks(Object.fromEntries([...(a.data || []), ...(b.data || [])].map((r) => [r.step, Number(r.n)])))
   }, [session])
   useEffect(() => { loadTasks() }, [loadTasks])
 
