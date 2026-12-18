@@ -5,7 +5,9 @@ import { useLoad } from '../lib/useLoad'
 import { loadScope, ACTIVE } from '../lib/scope'
 import { today, addDays, dayLabel, fmtTime } from '../lib/format'
 import { downloadCsv } from '../lib/csv'
-import { CampaignSelect, Err, Empty, Badge } from '../components/ui'
+import { Err, Empty, Badge } from '../components/ui'
+import { usePeopleFilters } from '../components/PeopleFilters'
+import { roleText } from '../lib/format'
 
 export const ATT = { present: 'Present', late: 'Late', undertime: 'Undertime', half_day: 'Half day', absent: 'Absent', ncns: 'No call no show', on_leave: 'On leave', rest_day: 'Rest day' }
 const shiftHours = (s) => {
@@ -32,7 +34,6 @@ function Daily() {
   const { me, access } = useAuth()
   const canEdit = access('attendance') === 'edit'
   const [date, setDate] = useState(addDays(today(), -1))
-  const [camp, setCamp] = useState('')
   const [drafts, setDrafts] = useState({})
   const [err, setErr] = useState(''); const [saved, setSaved] = useState('')
   const scope = useLoad(() => loadScope(), [])
@@ -44,7 +45,8 @@ function Daily() {
     setDrafts({})
     return { shifts: Object.fromEntries(shifts.map((s) => [s.employee_id, s])), logs: Object.fromEntries(logs.map((l) => [l.employee_id, l])) }
   }, [date])
-  const people = useMemo(() => (scope.data?.people || []).filter((p) => p.role === 'agent' && ACTIVE.includes(p.status) && (!camp || p.campaign_id === camp)), [scope.data, camp])
+  const pf = usePeopleFilters(scope.data)
+  const people = useMemo(() => (scope.data?.people || []).filter((p) => ACTIVE.includes(p.status) && pf.match(p)), [scope.data, pf.match])
   const row = (p) => drafts[p.id] || data?.logs[p.id] || null
   const edit = (p, k, v) => {
     const base = row(p) || { status: 'present', minutes_late: 0, minutes_undertime: 0, paid_hours: shiftHours(data?.shifts[p.id]), productive_hours: null, reason: '' }
@@ -79,17 +81,17 @@ function Daily() {
     <div>
       <div className="filters">
         <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
-        <CampaignSelect campaigns={scope.data?.campaigns || []} value={camp} onChange={setCamp} />
+        {pf.controls}
         {canEdit && <><button className="secondary" onClick={fillScheduled}>Fill from schedule</button><button onClick={save} disabled={!dirty}>Save {dirty || ''} changes</button></>}
       </div>
       {canEdit && <p className="muted small">"Fill from schedule" marks everyone scheduled as present (or rest day) with their shift hours. Then change only the exceptions and save. Productive hours feed the utilization numbers.</p>}
       <Err>{error || scope.error || err}</Err>{saved && <p className="ok">{saved}</p>}
-      {!people.length ? <Empty>No people to show.</Empty> : (
+      {!people.length ? <Empty>No one matches these filters.</Empty> : (
         <div className="table-wrap"><table>
           <thead><tr><th>Name</th><th>Shift</th><th>Status</th><th>Mins late</th><th>Mins undertime</th><th>Paid hrs</th><th>Productive hrs</th><th>Reason</th></tr></thead>
           <tbody>{people.map((p) => { const r = row(p); const s = data?.shifts[p.id]; const dis = !canEdit; return (
             <tr key={p.id} className={drafts[p.id] ? 'dirty' : ''}>
-              <td>{p.full_name}</td>
+              <td>{p.full_name}{p.role !== 'agent' && <div className="muted small">{roleText(p)}</div>}</td>
               <td className="small">{s ? (s.is_rest_day ? 'RD' : `${fmtTime(s.start_time)}–${fmtTime(s.end_time)}`) : <span className="muted">none</span>}</td>
               <td><select disabled={dis} value={r?.status || ''} onChange={(e) => edit(p, 'status', e.target.value)}><option value="" disabled>–</option>{Object.entries(ATT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
               <td><input disabled={dis} className="num" type="number" min="0" value={r?.minutes_late ?? ''} onChange={(e) => edit(p, 'minutes_late', e.target.value)} /></td>
@@ -110,8 +112,8 @@ function Summary() {
   const own = access('attendance') === 'own'
   const [from, setFrom] = useState(today().slice(0, 8) + '01')
   const [to, setTo] = useState(today())
-  const [camp, setCamp] = useState('')
   const scope = useLoad(() => loadScope(), [])
+  const pf = usePeopleFilters(scope.data)
   const { data: logs, error } = useLoad(async () => {
     let q = supabase.from('attendance_logs').select('*').gte('work_date', from).lte('work_date', to).order('work_date', { ascending: false })
     if (own) q = q.eq('employee_id', me.id)
@@ -121,7 +123,7 @@ function Summary() {
   const rows = useMemo(() => {
     const agg = {}
     for (const l of logs || []) {
-      const p = peopleById[l.employee_id]; if (!p || (camp && p.campaign_id !== camp)) continue
+      const p = peopleById[l.employee_id]; if (!p || (!own && !pf.match(p))) continue
       const a = agg[l.employee_id] ||= { name: p.full_name, employee_id: p.employee_id, days: 0, present: 0, late: 0, absent: 0, ncns: 0, leave: 0, mins_late: 0, mins_ut: 0 }
       if (l.status !== 'rest_day') a.days++
       if (['present', 'late', 'undertime', 'half_day'].includes(l.status)) a.present++
@@ -132,13 +134,13 @@ function Summary() {
       a.mins_late += l.minutes_late; a.mins_ut += l.minutes_undertime
     }
     return Object.values(agg).sort((a, b) => b.absent + b.ncns - (a.absent + a.ncns) || b.late - a.late)
-  }, [logs, scope.data, camp])
+  }, [logs, scope.data, pf.match, own])
   return (
     <div>
       <div className="filters">
         <label className="inline">From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="inline">To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-        {!own && <CampaignSelect campaigns={scope.data?.campaigns || []} value={camp} onChange={setCamp} />}
+        {!own && pf.controls}
         {!own && <button className="secondary" onClick={() => downloadCsv('attendance-summary.csv', rows)}>Export CSV</button>}
       </div>
       <Err>{error}</Err>
