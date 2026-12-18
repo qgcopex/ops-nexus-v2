@@ -34,10 +34,10 @@ function MyProduction() {
       setVals({}); setMsg('Saved. Your manager will review it.'); reload()
     } catch (e) { setErr(e.message.includes('row-level') ? 'This entry is already approved and can no longer be changed. Ask your manager if it needs fixing.' : e.message) }
   }
-  if (!me.campaign_id) return <div><h1>My production</h1><Empty>You are not assigned to a campaign yet.</Empty></div>
+  if (!me.campaign_id) return <div><h1>My performance</h1><Empty>You are not assigned to a campaign yet.</Empty></div>
   return (
     <div>
-      <h1>My production</h1>
+      <h1>My performance</h1>
       <div className="filters"><input type="date" value={date} max={today()} onChange={(e) => e.target.value && setDate(e.target.value)} /></div>
       <Err>{error || err}</Err>{msg && <p className="ok">{msg}</p>}
       {!data?.metrics.length ? <Empty>Your campaign has no KPIs set up yet.</Empty> : (
@@ -92,7 +92,7 @@ function TeamProduction() {
   }
   return (
     <div>
-      <div className="row between"><h1>Production</h1>
+      <div className="row between"><h1>Performance</h1>
         {canEdit && <div className="row"><button className="secondary" onClick={() => setUpload(true)} disabled={!camp}>Upload CSV</button><button className="secondary" onClick={() => setSetup(true)} disabled={!camp}>KPIs & targets</button><button className="secondary" onClick={() => setBulkKpi(true)}>Bulk KPI setup</button></div>}
       </div>
       <div className="filters">
@@ -178,8 +178,10 @@ function Upload({ camp, metrics, people, me, onClose }) {
     } catch (e) { setErr(e.message) }
   }
   return (
-    <Modal title="Upload production" onClose={onClose}>
-      <p className="muted small">Columns: employee_id, date (YYYY-MM-DD), kpi (name or code of the KPI), quantity. Existing numbers for the same person, KPI and day are replaced.</p>
+    <Modal title="Upload performance (CSV)" onClose={onClose}>
+      <div className="row between"><p className="muted small">Columns: employee_id, date (YYYY-MM-DD), kpi (name or code of the KPI), quantity. Existing numbers for the same person, KPI and day are replaced.</p>
+        <button className="secondary" onClick={() => downloadCsv('template-performance.csv', (people.length ? people : [{ employee_id: '10234' }]).flatMap((p) => (metrics.length ? metrics : [{ label: 'Claims worked' }]).map((m) => ({ employee_id: p.employee_id, name: p.full_name || '', date: today(), kpi: m.label, quantity: '' }))))}>Download template</button></div>
+      <p className="muted small">The template lists everyone in this campaign with each KPI for today, so you only fill in the quantities (change the date if needed). Delete rows you don't need.</p>
       <textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={`employee_id,date,kpi,quantity\n10234,${today()},${metrics[0]?.label || 'Claims worked'},85`} />
       <input type="file" accept=".csv" onChange={async (e) => setText(await readCsvFile(e.target.files[0]))} />
       <Err>{err}</Err>{msg && <p className="ok">{msg}</p>}

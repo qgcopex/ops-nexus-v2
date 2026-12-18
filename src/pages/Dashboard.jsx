@@ -71,12 +71,12 @@ export default function Dashboard() {
 
   return (
     <div>
-      <h1>{own ? 'My productivity' : 'Productivity dashboard'}</h1>
+      <h1>{own ? 'My performance' : 'Performance dashboard'}</h1>
       <div className="filters">
         <label className="inline">From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="inline">To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         {!own && <CampaignSelect campaigns={scope.data?.campaigns || []} value={camp} onChange={setCamp} />}
-        {!own && view && <button className="secondary" onClick={() => downloadCsv('productivity.csv', view.agentRows.map((r) => ({ name: r.name, campaign: r.campaign, pct_to_target: r.toTarget?.toFixed(1), utilization_pct: r.util?.toFixed(1), attendance_pct: r.att?.toFixed(1), lates: r.lates, ...Object.fromEntries(metricCols.map(([id, m]) => [m.label, r.prod[id]?.qty ?? ''])) })))}>Export CSV</button>}
+        {!own && view && <button className="secondary" onClick={() => downloadCsv('performance.csv', view.agentRows.map((r) => ({ name: r.name, campaign: r.campaign, pct_to_target: r.toTarget?.toFixed(1), utilization_pct: r.util?.toFixed(1), attendance_pct: r.att?.toFixed(1), lates: r.lates, ...Object.fromEntries(metricCols.map(([id, m]) => [m.label, r.prod[id]?.qty ?? ''])) })))}>Export CSV</button>}
       </div>
       <Err>{error || scope.error}</Err>
       {view && (
