@@ -184,3 +184,9 @@ table.signoff th, table.signoff td { border-bottom: 1px solid #e2e8f0; padding: 
 @media print { table.signoff { font-size: 9pt; } .sig-thumb { max-height: 26px; } table.signoff tr { break-inside: avoid; } }
 .ack-who > label.check { display: flex; margin: 4px 0; } .ack-who > input { width: 100%; margin-top: 6px; }
 .link-ish { color: #FC6500; text-decoration: underline; }
+.kb-file { margin: 10px 0; }
+.kb-pdf { width: 100%; height: 70vh; border: 1px solid #e2e8f0; border-radius: 6px; margin-top: 8px; }
+.kb-img { max-width: 100%; margin-top: 8px; border-radius: 6px; }
+.kb-upload input[type=file] { margin-top: 8px; display: block; }
+a.button { display: inline-block; text-decoration: none; font-weight: 600; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--navy); background: #fff; color: var(--navy); font-size: 14px; }
+a.button:hover { background: var(--brand-2); }
