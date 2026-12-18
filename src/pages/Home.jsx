@@ -38,7 +38,7 @@ export default function Home() {
           <ul>
             {tasks.sign > 0 && <li><Link to="/coaching">{tasks.sign} coaching log{tasks.sign > 1 ? 's' : ''} to review, commit to and sign</Link></li>}
             {tasks.validate > 0 && <li><Link to="/coaching">{tasks.validate} coaching log{tasks.validate > 1 ? 's' : ''} to validate, sign and close</Link></li>}
-            {tasks.draft > 0 && <li><Link to="/coaching">{tasks.draft} coaching draft{tasks.draft > 1 ? 's' : ''} to sign and send</Link></li>}
+            {tasks.draft > 0 && <li><Link to="/coaching">{tasks.draft} coaching draft{tasks.draft > 1 ? 's' : ''} to finish, sign and send</Link></li>}
           </ul>
         </div>
       )}

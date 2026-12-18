@@ -10,7 +10,7 @@ import SignaturePad from '../components/SignaturePad'
 
 export const CTYPE = { coaching: 'Coaching', recognition: 'Recognition', verbal_warning: 'Verbal warning', written_warning: 'Written warning', final_warning: 'Final warning' }
 const CKIND = { coaching: '', recognition: 'approved', verbal_warning: 'medium', written_warning: 'high', final_warning: 'critical' }
-export const CSTEP = { draft: 'Draft · coach to sign', pending_employee: 'Waiting for employee', pending_validation: 'Waiting for Ops Manager', closed: 'Closed' }
+export const CSTEP = { draft: 'Draft (saved, not sent)', pending_employee: 'Waiting for employee', pending_validation: 'Waiting for Ops Manager', closed: 'Closed' }
 const STEPKIND = { draft: '', pending_employee: 'submitted', pending_validation: 'open', closed: 'approved' }
 const AREAS = ['Performance', 'Quality', 'Attendance', 'ZTP', 'Behavior', 'Process / SOP', 'Other']
 const longDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '')
@@ -71,7 +71,7 @@ export default function Coaching() {
           ))}</tbody>
         </table></div>
       )}
-      {editing && <CoachingForm me={me} scope={scope.data} rec={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={(id) => { setEditing(null); refresh(); setOpenId(id) }} />}
+      {editing && <CoachingForm me={me} scope={scope.data} rec={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={(id) => { setEditing(null); refresh(); if (id) setOpenId(id) }} />}
       {openId && <CoachingDetail id={openId} me={me} camps={camps} people={people} onEdit={(r) => { setOpenId(null); setEditing(r) }} onClose={() => { setOpenId(null); refresh() }} />}
     </div>
   )
@@ -93,14 +93,14 @@ function CoachingForm({ me, scope, rec, onClose, onSaved }) {
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const list = coachable(me, scope, f.campaign_id)
-  const save = async () => {
+  const save = async (andReview) => {
     setErr(''); setBusy(true)
     const row = { ...f, target_date: f.target_date || null, follow_up_date: f.follow_up_date || null }
     try {
       const saved = rec
         ? must(await supabase.from('coaching_logs').update(row).eq('id', rec.id).select('id').single())
         : must(await supabase.from('coaching_logs').insert({ ...row, coach_id: me.id }).select('id').single())
-      onSaved(saved.id)
+      onSaved(andReview ? saved.id : null)
     } catch (e) { setErr(e.message); setBusy(false) }
   }
   return (
@@ -119,9 +119,10 @@ function CoachingForm({ me, scope, rec, onClose, onSaved }) {
       <label>Manager feedback and root cause (RCA)<textarea rows={4} value={f.feedback_rca} onChange={set('feedback_rca')} placeholder="Your feedback, and why it happened (skill, will, process, system…)" /></label>
       <label>Action plan<textarea rows={3} value={f.action_plan} onChange={set('action_plan')} placeholder="Specific steps, who does what, by when" /></label>
       <div className="form2"><label>Target date<input type="date" value={f.target_date} onChange={set('target_date')} /></label><label>Follow-up date<input type="date" value={f.follow_up_date} onChange={set('follow_up_date')} /></label></div>
-      <p className="muted small">Saving opens the coaching document. Check it, then sign to send it to the employee. You can still edit until you sign.</p>
+      <p className="muted small"><b>Save as draft</b> if the 1-on-1 hasn't happened yet: only you can see it, and you can open it from the list (step "Draft") to finish the RCA and action plan after the session. <b>Save and review</b> opens the coaching document so you can sign and send it.</p>
       <Err>{err}</Err>
-      <button onClick={save} disabled={busy || !f.employee_id || !f.topic}>{busy ? 'Saving…' : 'Save and view document'}</button>
+      <div className="row"><button className="secondary" onClick={() => save(false)} disabled={busy || !f.employee_id || !f.topic}>Save as draft</button>
+        <button onClick={() => save(true)} disabled={busy || !f.employee_id || !f.topic}>{busy ? 'Saving…' : 'Save and review'}</button></div>
     </Modal>
   )
 }
@@ -145,7 +146,8 @@ function CoachingDetail({ id, me, camps, people, onEdit, onClose }) {
       </div>
       <CoachingDocument r={r} me={me} camps={camps} people={people} />
       <div className="no-print">
-        {isCoach && r.status === 'draft' && <SignStep title="Sign and send to the employee" button="Sign and send" note="Once you sign, the content is locked and the employee is asked to review, commit and sign."
+        {isCoach && r.status === 'draft' && (!r.feedback_rca?.trim() || !r.action_plan?.trim()) && <p className="notice">This is a draft. After your session with the employee, click <b>Edit</b> to complete the manager feedback / RCA and the action plan, then sign and send it.</p>}
+        {isCoach && r.status === 'draft' && r.feedback_rca?.trim() && r.action_plan?.trim() && <SignStep title="Sign and send to the employee" button="Sign and send" note="Once you sign, the content is locked and the employee is asked to review, commit and sign."
           onSign={async ({ sig, name }) => must(await supabase.rpc('coaching_coach_sign', { log_id: r.id, sig, signed_name: name }))} defaultName={me.full_name} done={reload} />}
         {isEmp && r.status === 'pending_employee' && <SignStep title="Your commitment and signature" button="Sign and submit" withText="My commitment" textPlaceholder="What you commit to do, and by when"
           note="By signing you confirm this coaching was discussed with you. Your commitment and signature go to your Operations Manager."
