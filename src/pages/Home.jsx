@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { supabase, must } from '../lib/supabase'
 import { useLoad } from '../lib/useLoad'
-import { today, addDays, dayLabel, fmtTime, firstName } from '../lib/format'
+import { today, addDays, dayLabel, fmtTime, firstName, toolPath } from '../lib/format'
 
 const BLURB = {
   roster: 'People, campaigns, teams and status',
@@ -57,7 +57,7 @@ export default function Home() {
       </div>
       <h3>Your tools</h3>
       <div className="tiles">
-        {tools.map((t) => <Link key={t.key} to={`/${t.key}`} className="tile"><strong>{t.label}</strong><span className="muted small">{BLURB[t.key] || ''}</span></Link>)}
+        {tools.map((t) => <Link key={t.key} to={toolPath(t.key)} className="tile"><strong>{t.label}</strong><span className="muted small">{BLURB[t.key] || ''}</span></Link>)}
       </div>
     </div>
   )

@@ -22,3 +22,7 @@ export function firstName(full) {
   const first = (s.includes(',') ? s.split(',')[1] : s).trim().split(/\s+/)[0] || s
   return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase()
 }
+
+// Web address for each tool. The internal tool key stays the same; only the URL changes.
+export const TOOL_PATH = { production: 'performance', dashboard: 'performance-dashboard', errors: 'ztp' }
+export const toolPath = (key) => `/${TOOL_PATH[key] || key}`

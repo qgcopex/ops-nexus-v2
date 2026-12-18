@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { supabase } from './lib/supabase'
+import { TOOL_PATH, toolPath } from './lib/format'
 import Login from './pages/Login'
 import ChangePassword from './pages/ChangePassword'
 import Layout from './components/Layout'
@@ -32,7 +33,8 @@ function Gate() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        {tools.filter((t) => PAGES[t.key]).map((t) => { const P = PAGES[t.key]; return <Route key={t.key} path={t.key} element={<P />} /> })}
+        {tools.filter((t) => PAGES[t.key]).map((t) => { const P = PAGES[t.key]; return <Route key={t.key} path={toolPath(t.key).slice(1)} element={<P />} /> })}
+        {Object.entries(TOOL_PATH).map(([oldKey, path]) => <Route key={'old-' + oldKey} path={oldKey} element={<Navigate to={'/' + path} replace />} />)}
         {me.role === 'admin' && <Route path="admin" element={<Admin />} />}
         <Route path="password" element={<ChangePassword />} />
         <Route path="*" element={<Navigate to="/" replace />} />
