@@ -71,7 +71,7 @@ async function textFromFile(file) {
   return ''
 }
 
-function AttachedFile({ a }) {
+function AttachedFile({ a, canDownload }) {
   const [url, setUrl] = useState(null); const [dl, setDl] = useState(null); const [err, setErr] = useState('')
   useEffect(() => {
     let live = true
@@ -83,11 +83,11 @@ function AttachedFile({ a }) {
   return (
     <div className="card kb-file no-print">
       <div className="row between"><span>📎 <b>{a.file_name}</b> <span className="muted small">{a.file_size ? fileSize(a.file_size) : ''}</span></span>
-        <span className="row">{url && <a className="button secondary" href={url} target="_blank" rel="noreferrer">Open in new tab</a>}{dl && <a className="button secondary" href={dl}>Download file</a>}</span></div>
+        {canDownload && <span className="row">{url && <a className="button secondary" href={url} target="_blank" rel="noreferrer">Open in new tab</a>}{dl && <a className="button secondary" href={dl}>Download file</a>}</span>}</div>
       <Err>{err}</Err>
-      {url && t === 'application/pdf' && <iframe className="kb-pdf" src={url} title={a.file_name} />}
-      {url && t.startsWith('image/') && <img className="kb-img" src={url} alt={a.file_name} />}
-      {url && t !== 'application/pdf' && !t.startsWith('image/') && <p className="muted small">This file type can't be shown here. Use Download file to open it{a.body ? ', or read the text below' : ''}.</p>}
+      {url && t === 'application/pdf' && <iframe className="kb-pdf" src={canDownload ? url : `${url}#toolbar=0&navpanes=0`} title={a.file_name} />}
+      {url && t.startsWith('image/') && <img className="kb-img" src={url} alt={a.file_name} draggable={canDownload} onContextMenu={(e) => !canDownload && e.preventDefault()} />}
+      {url && t !== 'application/pdf' && !t.startsWith('image/') && <p className="muted small">{canDownload ? `This file type can't be shown on screen. Readers will only see the text in the article${a.body ? '' : ', which is empty'}. Upload a PDF so they can view the document.` : a.body ? 'The content of this document is shown below.' : 'This document can only be viewed by your manager. Please ask them about it.'}</p>}
     </div>
   )
 }
@@ -121,7 +121,7 @@ function Article({ id, me, camps, scope, reads, onEdit, onClose }) {
   return (
     <Modal title={a.title} onClose={onClose} wide>
       <div className="row no-print">
-        {!proof && <button className="secondary" onClick={() => window.print()}>{report ? 'Download / print report (PDF)' : 'Download / print (PDF)'}</button>}
+        {!proof && a.canEdit && <button className="secondary" onClick={() => window.print()}>{report ? 'Download / print report (PDF)' : 'Download / print (PDF)'}</button>}
         {a.canEdit && !proof && <>
           <button className="secondary" onClick={() => onEdit(a)}>Edit</button>
           {a.status !== 'published' && <button onClick={() => setStatus('published')}>Publish</button>}
@@ -136,7 +136,7 @@ function Article({ id, me, camps, scope, reads, onEdit, onClose }) {
           <KbDocument a={a} camps={camps} sig={proof.r} me={me} who={proof.p} />
         </>
         : report ? <SignoffReport a={a} camps={camps} audience={audience} rows={report} onProof={(p, r) => setProof({ p, r })} />
-        : <>{a.file_path && <AttachedFile a={a} />}<KbDocument a={a} camps={camps} sig={a.mySig} me={me} /></>}
+        : <>{a.file_path && <AttachedFile a={a} canDownload={a.canEdit} />}<div className={a.canEdit ? '' : 'kb-noprint'}><KbDocument a={a} camps={camps} sig={a.mySig} me={me} /></div></>}
       {!report && !proof && mustSign && !a.mySig && <div className="no-print"><AckSign me={me} a={a} done={() => { reload(); onClose() }} /></div>}
       {!report && a.status === 'published' && a.needs_ack && !forMe(a, me.id) && <p className="muted small no-print">This version only needs a signature from the people it was assigned to.</p>}
     </Modal>
@@ -259,7 +259,7 @@ function Editor({ me, rec, scope, onClose, onSaved }) {
         <label>Tags<input value={f.tags} onChange={(e) => setF({ ...f, tags: e.target.value })} placeholder="e.g. denials, Aetna, appeals" /></label>
       </div>
       <div className="card kb-upload">
-        <b>Document (optional)</b> <span className="muted small">e.g. a script or SOP sent by the client. PDF, Word, Excel, PowerPoint, images or text, up to 25 MB.</span>
+        <b>Document (optional)</b> <span className="muted small">e.g. a script or SOP sent by the client, up to 25 MB. Readers can view it but can't download or print it. Use a PDF (or an image) so readers can see the document on screen. For Word or text files, readers see the copied text only.</span>
         {rec?.file_name && !file && !dropFile && <p className="small">Current file: <b>{rec.file_name}</b> <button className="link" onClick={() => setDropFile(true)}>Remove</button></p>}
         {dropFile && <p className="small">The current file will be removed when you save. <button className="link" onClick={() => setDropFile(false)}>Undo</button></p>}
         <input type="file" accept={ACCEPT} onChange={(e) => pickFile(e.target.files?.[0])} />

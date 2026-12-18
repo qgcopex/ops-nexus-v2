@@ -190,3 +190,4 @@ table.signoff th, table.signoff td { border-bottom: 1px solid #e2e8f0; padding: 
 .kb-upload input[type=file] { margin-top: 8px; display: block; }
 a.button { display: inline-block; text-decoration: none; font-weight: 600; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--navy); background: #fff; color: var(--navy); font-size: 14px; }
 a.button:hover { background: var(--brand-2); }
+@media print { .kb-noprint, .kb-noprint * { display: none !important; } }
