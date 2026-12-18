@@ -67,7 +67,7 @@ function Article({ id, me, camps, scope, reads, onEdit, onClose }) {
     const mySig = must(await supabase.from('kb_reads').select('signed_name,signature,ack_text,read_at,version').eq('article_id', id).eq('employee_id', me.id).eq('version', art.version)).at(0) || null
     return { ...art, canEdit, mySig }
   }, [id])
-  const [err, setErr] = useState(''); const [report, setReport] = useState(null)
+  const [err, setErr] = useState(''); const [report, setReport] = useState(null); const [proof, setProof] = useState(null)
   if (!a) return <Modal title="Article" onClose={onClose}><Err>{error}</Err></Modal>
   const setStatus = async (status) => {
     setErr('')
@@ -80,25 +80,29 @@ function Article({ id, me, camps, scope, reads, onEdit, onClose }) {
   const readers = new Set(reads.filter((r) => r.article_id === a.id && r.version === a.version).map((r) => r.employee_id))
   const openReport = async () => {
     setErr('')
-    try { setReport(must(await supabase.from('kb_reads').select('employee_id,signed_name,signature,read_at').eq('article_id', a.id).eq('version', a.version))) } catch (e) { setErr(e.message) }
+    try { setReport(must(await supabase.from('kb_reads').select('employee_id,signed_name,signature,ack_text,read_at').eq('article_id', a.id).eq('version', a.version))) } catch (e) { setErr(e.message) }
   }
   const mustSign = a.status === 'published' && a.needs_ack && forMe(a, me.id)
   return (
     <Modal title={a.title} onClose={onClose} wide>
       <div className="row no-print">
-        <button className="secondary" onClick={() => { setReport(null); setTimeout(() => window.print(), 50) }}>Download / print (PDF)</button>
-        {a.canEdit && <>
+        {!proof && <button className="secondary" onClick={() => window.print()}>{report ? 'Download / print report (PDF)' : 'Download / print (PDF)'}</button>}
+        {a.canEdit && !proof && <>
           <button className="secondary" onClick={() => onEdit(a)}>Edit</button>
           {a.status !== 'published' && <button onClick={() => setStatus('published')}>Publish</button>}
           {a.status === 'published' && <button className="secondary" onClick={() => setStatus('archived')}>Archive</button>}
           {a.status === 'draft' && <button className="secondary" onClick={del}>Delete draft</button>}
-          {a.status === 'published' && a.needs_ack && <button className="link" onClick={() => (report ? setReport(null) : openReport())}>{report ? 'Back to the article' : `Signed by ${audience.filter((p) => readers.has(p.id)).length} of ${audience.length}: sign-off report`}</button>}
+          {a.status === 'published' && a.needs_ack && <button className="link" onClick={() => { setProof(null); if (report) setReport(null); else openReport() }}>{report ? 'Back to the article' : `Signed by ${audience.filter((p) => readers.has(p.id)).length} of ${audience.length}: sign-off report`}</button>}
         </>}
       </div>
       <Err>{err}</Err>
-      {report ? <SignoffReport a={a} camps={camps} audience={audience} rows={report} />
+      {proof ? <>
+          <div className="row no-print"><button className="link" onClick={() => setProof(null)}>Back to the sign-off report</button><button className="secondary" onClick={() => window.print()}>Download / print proof (PDF)</button></div>
+          <KbDocument a={a} camps={camps} sig={proof.r} me={me} who={proof.p} />
+        </>
+        : report ? <SignoffReport a={a} camps={camps} audience={audience} rows={report} onProof={(p, r) => setProof({ p, r })} />
         : <KbDocument a={a} camps={camps} sig={a.mySig} me={me} />}
-      {!report && mustSign && !a.mySig && <div className="no-print"><AckSign me={me} a={a} done={() => { reload(); onClose() }} /></div>}
+      {!report && !proof && mustSign && !a.mySig && <div className="no-print"><AckSign me={me} a={a} done={() => { reload(); onClose() }} /></div>}
       {!report && a.status === 'published' && a.needs_ack && !forMe(a, me.id) && <p className="muted small no-print">This version only needs a signature from the people it was assigned to.</p>}
     </Modal>
   )
@@ -125,7 +129,8 @@ function AckSign({ me, a, done }) {
 }
 
 // Printable article, with the reader's own signed acknowledgment at the end.
-function KbDocument({ a, camps, sig, me }) {
+function KbDocument({ a, camps, sig, me, who }) {
+  const person = who || me
   const Field = ({ label, children }) => <div className="doc-field"><span>{label}</span><b>{children || '–'}</b></div>
   return (
     <div className="doc">
@@ -141,10 +146,10 @@ function KbDocument({ a, camps, sig, me }) {
       {a.tags && <p className="muted small">Tags: {a.tags}</p>}
       {sig && <>
         <h4 className="doc-section">Acknowledgment</h4>
-        <p className="small">{sig.ack_text}</p>
+        <p className="small">{sig.ack_text || 'Confirmed as read.'}</p>
         <div className="doc-sigs"><div className="doc-sig">
           <div className="doc-sig-img"><img src={sig.signature} alt={`Signature of ${sig.signed_name}`} /></div>
-          <b>{sig.signed_name}</b><span>{me.employee_id}</span><span className="muted small">Signed {fmtDateTime(sig.read_at)}</span>
+          <b>{sig.signed_name}</b><span>{person.full_name} · {person.employee_id}</span><span className="muted small">Signed {fmtDateTime(sig.read_at)}</span>
         </div></div>
       </>}
     </div>
@@ -152,7 +157,7 @@ function KbDocument({ a, camps, sig, me }) {
 }
 
 // Who has signed this version, with their signatures (for the article's managers).
-function SignoffReport({ a, camps, audience, rows }) {
+function SignoffReport({ a, camps, audience, rows, onProof }) {
   const by = Object.fromEntries(rows.map((r) => [r.employee_id, r]))
   const list = [...audience].sort((x, y) => (by[x.id] ? 1 : 0) - (by[y.id] ? 1 : 0) || x.full_name.localeCompare(y.full_name))
   return (
@@ -165,7 +170,7 @@ function SignoffReport({ a, camps, audience, rows }) {
       <table className="signoff">
         <thead><tr><th>Employee</th><th>ID</th><th>Status</th><th>Signed</th><th>Signature</th></tr></thead>
         <tbody>{list.map((p) => { const r = by[p.id]; return (
-          <tr key={p.id}><td>{p.full_name}</td><td>{p.employee_id}</td><td>{r ? 'Signed' : 'Not yet'}</td><td className="small">{r ? fmtDateTime(r.read_at) : ''}</td>
+          <tr key={p.id} className={r ? 'click' : ''} onClick={() => r && onProof(p, r)}><td>{p.full_name}{r && <div className="no-print small link-ish">View proof</div>}</td><td>{p.employee_id}</td><td>{r ? 'Signed' : 'Not yet'}</td><td className="small">{r ? fmtDateTime(r.read_at) : ''}</td>
             <td>{r?.signature ? <img className="sig-thumb" src={r.signature} alt={`Signature of ${r.signed_name}`} /> : r ? <span className="muted small">confirmed (no signature)</span> : ''}</td></tr>) })}</tbody>
       </table>
     </div>
