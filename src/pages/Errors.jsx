@@ -37,7 +37,7 @@ export default function Errors() {
         <label className="inline">To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         {!own && <CampaignSelect campaigns={scope.data?.campaigns || []} value={camp} onChange={setCamp} />}
         <select value={sev} onChange={(e) => setSev(e.target.value)}><option value="">Any severity</option>{Object.entries(SEV).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        {!own && <button className="secondary" onClick={() => downloadCsv('ztp-log.csv', rows.map((r) => ({ date: r.error_date, agent: people[r.employee_id]?.full_name, campaign: camps[r.campaign_id]?.name, type: typeById[r.error_type_id]?.name, severity: r.severity, source: SRC[r.source], reference: r.reference, financial_impact: r.financial_impact, root_cause: r.root_cause, corrective_action: r.corrective_action, status: ST[r.status] })))}>Export CSV</button>}
+        {!own && <button className="secondary" onClick={() => downloadCsv('ztp-log.csv', rows.map((r) => ({ date: r.error_date, agent: people[r.employee_id]?.full_name, campaign: camps[r.campaign_id]?.name, type: typeById[r.error_type_id]?.name, severity: r.severity, source: SRC[r.source], cid_call_id: r.reference, financial_impact: r.financial_impact, root_cause: r.root_cause, corrective_action: r.corrective_action, status: ST[r.status] })))}>Export CSV</button>}
       </div>
       <Err>{error || scope.error}</Err>
       <div className="stats">
@@ -48,7 +48,7 @@ export default function Errors() {
       </div>
       {!rows.length ? <Empty>No ZTP cases logged for these dates.</Empty> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>Date</th>{!own && <th>Agent</th>}<th>Campaign</th><th>Type</th><th>Severity</th><th>Source</th><th>Reference</th><th>Status</th></tr></thead>
+          <thead><tr><th>Date</th>{!own && <th>Agent</th>}<th>Campaign</th><th>Type</th><th>Severity</th><th>Source</th><th>CID / Call ID</th><th>Status</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.id} className="click" onClick={() => setOpen(r)}>
               <td>{dayLabel(r.error_date)}</td>{!own && <td>{people[r.employee_id]?.full_name}</td>}<td>{camps[r.campaign_id]?.name}</td>
@@ -83,7 +83,7 @@ function ErrorForm({ me, scope, types, onClose, onSaved }) {
         <label>Found by<select value={f.source} onChange={set('source')}>{Object.entries(SRC).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label>Error type<select value={f.error_type_id} onChange={(e) => { const t = types.find((x) => x.id === e.target.value); setF({ ...f, error_type_id: e.target.value, severity: t?.default_severity || f.severity }) }}><option value="">Choose…</option>{types.filter((t) => !t.campaign_id || t.campaign_id === f.campaign_id).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         <label>Severity<select value={f.severity} onChange={set('severity')}>{Object.entries(SEV).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label>Claim / account no.<input value={f.reference} onChange={set('reference')} placeholder="No patient details" /></label>
+        <label>CID / Call ID<input value={f.reference} onChange={set('reference')} /></label>
         <label>Financial impact (USD)<input type="number" min="0" value={f.financial_impact} onChange={set('financial_impact')} /></label>
       </div>
       <label>What happened<textarea rows={3} value={f.description} onChange={set('description')} /></label>
@@ -100,7 +100,7 @@ function ErrorDetail({ rec, me, canEdit, people, camps, typeById, onClose }) {
   return (
     <Modal title={`Error · ${people[r.employee_id]?.full_name || 'Me'} · ${dayLabel(r.error_date)}`} onClose={onClose}>
       <p><Badge kind={SEVKIND[r.severity]}>{SEV[r.severity]}</Badge> <Badge>{ST[r.status]}</Badge> {typeById[r.error_type_id]?.name} · {camps[r.campaign_id]?.name}</p>
-      <p className="muted small">Found by {SRC[r.source]} · Ref {r.reference || '–'} · Logged by {people[r.logged_by]?.full_name || '–'}{r.financial_impact ? ` · Impact $${r.financial_impact}` : ''}</p>
+      <p className="muted small">Found by {SRC[r.source]} · CID / Call ID {r.reference || '–'} · Logged by {people[r.logged_by]?.full_name || '–'}{r.financial_impact ? ` · Impact $${r.financial_impact}` : ''}</p>
       {r.description && <><h4>What happened</h4><p className="pre">{r.description}</p></>}
       {r.root_cause && <><h4>Root cause</h4><p className="pre">{r.root_cause}</p></>}
       {r.corrective_action && <><h4>Corrective action</h4><p className="pre">{r.corrective_action}</p></>}
