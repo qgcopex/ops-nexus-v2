@@ -12,25 +12,42 @@ const RAG = {
   qa: (v) => (v == null ? '' : v >= 95 ? 'g' : v >= 90 ? 'a' : 'r'),
 }
 const NARRATIVE = [
-  ['highlights', 'Highlights and wins', 'What went well this quarter: targets met, improvements, recognition'],
+  ['highlights', 'Highlights and wins', 'What went well this period: targets met, improvements, recognition'],
   ['challenges', 'Challenges and root causes', 'What fell short and why'],
   ['initiatives', 'Improvement initiatives', 'What we did or are doing about it'],
   ['client_asks', 'Asks of the client', 'What we need from the client: access, files, decisions, feedback'],
-  ['next_quarter', 'Plan for next quarter', 'Goals, targets and changes coming up'],
+  ['next_quarter', 'Plan for the next period', 'Goals, targets and changes coming up'],
 ]
 
-// Calendar quarters, newest first.
-function quarters(n = 8) {
-  const t = today(); let y = Number(t.slice(0, 4)); let q = Math.floor((Number(t.slice(5, 7)) - 1) / 3) + 1
-  const out = []
-  for (let i = 0; i < n; i++) {
-    const m1 = (q - 1) * 3 + 1; const m3 = m1 + 2; const last = new Date(Date.UTC(y, m3, 0)).getUTCDate()
-    out.push({ label: `Q${q} ${y}`, start: `${y}-${String(m1).padStart(2, '0')}-01`, end: `${y}-${String(m3).padStart(2, '0')}-${last}` })
-    q -= 1; if (q === 0) { q = 4; y -= 1 }
+// Review types. Each one has its own period: Monday to Sunday weeks, calendar months or calendar quarters.
+const CADENCE = {
+  wbr: { short: 'WBR', name: 'Weekly Business Review', unit: 'week', pick: 'Week' },
+  mbr: { short: 'MBR', name: 'Monthly Business Review', unit: 'month', pick: 'Month' },
+  qbr: { short: 'QBR', name: 'Quarterly Business Review', unit: 'quarter', pick: 'Quarter' },
+}
+const iso = (d) => d.toISOString().slice(0, 10)
+const utc = (s) => new Date(s + 'T00:00:00Z')
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const SHORT = MONTHS.map((x) => x.slice(0, 3))
+// The period of a given type that contains date s (YYYY-MM-DD).
+function periodOf(cad, s) {
+  const d = utc(s); const y = d.getUTCFullYear(); const mo = d.getUTCMonth()
+  if (cad === 'wbr') {
+    const st = new Date(d); st.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); const en = new Date(st); en.setUTCDate(st.getUTCDate() + 6)
+    return { label: `Week of ${SHORT[st.getUTCMonth()]} ${st.getUTCDate()}, ${st.getUTCFullYear()}`, start: iso(st), end: iso(en) }
   }
+  if (cad === 'mbr') return { label: `${MONTHS[mo]} ${y}`, start: iso(new Date(Date.UTC(y, mo, 1))), end: iso(new Date(Date.UTC(y, mo + 1, 0))) }
+  const q = Math.floor(mo / 3)
+  return { label: `Q${q + 1} ${y}`, start: iso(new Date(Date.UTC(y, q * 3, 1))), end: iso(new Date(Date.UTC(y, q * 3 + 3, 0))) }
+}
+const prevPeriod = (cad, start) => { const d = utc(start); d.setUTCDate(d.getUTCDate() - 1); return periodOf(cad, iso(d)) }
+// The latest periods of a type, newest first.
+function periods(cad) {
+  const n = cad === 'wbr' ? 12 : cad === 'mbr' ? 12 : 8
+  const out = [periodOf(cad, today())]
+  while (out.length < n) out.push(prevPeriod(cad, out[out.length - 1].start))
   return out
 }
-const prevQuarter = (start) => { const qs = quarters(16); const i = qs.findIndex((q) => q.start === start); return qs[i + 1] || null }
 const longDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '')
 
 // Per-campaign rows and totals from exec_summary, for the client's campaigns only.
@@ -49,7 +66,7 @@ function summarize(data, campIds) {
 async function buildMetrics(r, campaigns, people) {
   const camps = campaigns.filter((c) => c.account_id === r.account_id)
   const ids = camps.map((c) => c.id)
-  const pq = prevQuarter(r.period_start)
+  const pq = prevPeriod(r.cadence || 'qbr', r.period_start)
   const [cur, prev, actions, profile] = await Promise.all([
     supabase.rpc('exec_summary', { d1: r.period_start, d2: r.period_end }).then(must),
     pq ? supabase.rpc('exec_summary', { d1: pq.start, d2: pq.end }).then(must) : Promise.resolve([]),
@@ -64,23 +81,24 @@ export default function Qbr() {
   const canEdit = access('qbr') === 'edit'
   const scope = useLoad(() => loadScope(), [])
   const accounts = useLoad(() => supabase.from('org_accounts').select('id,name').order('name').then(must), [])
-  const { data, error, reload } = useLoad(() => supabase.from('qbr_reports').select('id,account_id,title,period_start,period_end,status,updated_at,finalized_at').order('period_start', { ascending: false }).then(must), [])
-  const [open, setOpen] = useState(null); const [adding, setAdding] = useState(false); const [acct, setAcct] = useState('')
+  const { data, error, reload } = useLoad(() => supabase.from('qbr_reports').select('id,account_id,cadence,title,period_start,period_end,status,updated_at,finalized_at').order('period_start', { ascending: false }).then(must), [])
+  const [open, setOpen] = useState(null); const [adding, setAdding] = useState(false); const [acct, setAcct] = useState(''); const [cad, setCad] = useState('')
   const accById = byId(accounts.data)
   const myAccounts = (accounts.data || []).filter((a) => (scope.data?.campaigns || []).some((c) => c.account_id === a.id))
-  const rows = (data || []).filter((r) => !acct || r.account_id === acct)
+  const rows = (data || []).filter((r) => (!acct || r.account_id === acct) && (!cad || r.cadence === cad))
   return (
     <div>
-      <div className="row between"><h1>QBR generator</h1>{canEdit && <button onClick={() => setAdding(true)}>New QBR</button>}</div>
-      <p className="muted small">Pick a client and a quarter. The numbers come from OPS Nexus (attendance, performance, QA, ZTP, escalations, coaching, action items) and are compared with the quarter before. Add the story, finalise it to lock the numbers, then print or save it as a PDF for the review.</p>
-      <div className="filters"><select value={acct} onChange={(e) => setAcct(e.target.value)}><option value="">All clients</option>{myAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
+      <div className="row between"><h1>BR generator</h1>{canEdit && <button onClick={() => setAdding(true)}>New BR</button>}</div>
+      <p className="muted small">Business reviews for each client: WBR (weekly), MBR (monthly) or QBR (quarterly). Pick a client, the type and the period. The numbers come from OPS Nexus (attendance, performance, QA, ZTP, escalations, coaching, action items) and are compared with the period before. Add the story, finalise it to lock the numbers, then print or save it as a PDF for the review.</p>
+      <div className="filters"><select value={acct} onChange={(e) => setAcct(e.target.value)}><option value="">All clients</option>{myAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+        <select value={cad} onChange={(e) => setCad(e.target.value)}><option value="">All types</option>{Object.entries(CADENCE).map(([k, c]) => <option key={k} value={k}>{c.short} ({c.unit}ly)</option>)}</select></div>
       <Err>{error || scope.error || accounts.error}</Err>
-      {!rows.length ? <Empty>{data ? (canEdit ? 'No QBRs yet. Click New QBR to build one.' : 'No finalised QBRs for your clients yet.') : 'Loading…'}</Empty> : (
+      {!rows.length ? <Empty>{data ? (canEdit ? 'No business reviews yet. Click New BR to build one.' : 'No finalised business reviews for your clients yet.') : 'Loading…'}</Empty> : (
         <div className="table-wrap"><table>
-          <thead><tr><th>QBR</th><th>Client</th><th>Period</th><th>Status</th><th>Updated</th></tr></thead>
+          <thead><tr><th>Review</th><th>Type</th><th>Client</th><th>Period</th><th>Status</th><th>Updated</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.id} className="click" onClick={() => setOpen(r.id)}>
-              <td><b>{r.title}</b></td><td>{accById[r.account_id]?.name}</td><td className="small">{r.period_start} to {r.period_end}</td>
+              <td><b>{r.title}</b></td><td><Badge>{CADENCE[r.cadence]?.short}</Badge></td><td>{accById[r.account_id]?.name}</td><td className="small">{r.period_start} to {r.period_end}</td>
               <td>{r.status === 'final' ? <Badge kind="approved">Final</Badge> : <Badge kind="submitted">Draft</Badge>}</td><td className="small">{fmtDateTime(r.updated_at)}</td>
             </tr>))}</tbody>
         </table></div>
@@ -92,20 +110,22 @@ export default function Qbr() {
 }
 
 function NewQbr({ me, accounts, onClose, onSaved }) {
-  const qs = quarters()
-  const [acc, setAcc] = useState(''); const [q, setQ] = useState(qs[0].start); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  const [cad, setCad] = useState('mbr'); const ps = periods(cad)
+  const [acc, setAcc] = useState(''); const [p, setP] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
+  const period = ps.find((x) => x.start === p) || ps[0]
   const save = async () => {
     setErr(''); setBusy(true)
-    const quarter = qs.find((x) => x.start === q); const name = accounts.find((a) => a.id === acc)?.name
-    try { const r = must(await supabase.from('qbr_reports').insert({ account_id: acc, title: `${name} · ${quarter.label} Quarterly Business Review`, period_start: quarter.start, period_end: quarter.end, created_by: me.id, updated_by: me.id }).select('id').single()); onSaved(r.id) }
+    const name = accounts.find((a) => a.id === acc)?.name
+    try { const r = must(await supabase.from('qbr_reports').insert({ account_id: acc, cadence: cad, title: `${name} · ${period.label} ${CADENCE[cad].name}`, period_start: period.start, period_end: period.end, created_by: me.id, updated_by: me.id }).select('id').single()); onSaved(r.id) }
     catch (e) { setErr(e.message); setBusy(false) }
   }
   return (
-    <Modal title="New QBR" onClose={onClose}>
+    <Modal title="New business review" onClose={onClose}>
       <label>Client<select value={acc} onChange={(e) => setAcc(e.target.value)}><option value="">Choose…</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-      <label>Quarter<select value={q} onChange={(e) => setQ(e.target.value)}>{qs.map((x) => <option key={x.start} value={x.start}>{x.label} ({x.start} to {x.end})</option>)}</select></label>
+      <label>Type<select value={cad} onChange={(e) => { setCad(e.target.value); setP('') }}>{Object.entries(CADENCE).map(([k, c]) => <option key={k} value={k}>{c.short} · {c.name}</option>)}</select></label>
+      <label>{CADENCE[cad].pick}<select value={period.start} onChange={(e) => setP(e.target.value)}>{ps.map((x) => <option key={x.start} value={x.start}>{x.label} ({x.start} to {x.end})</option>)}</select></label>
       <Err>{err}</Err>
-      <button onClick={save} disabled={!acc || busy}>{busy ? 'Building…' : 'Build QBR'}</button>
+      <button onClick={save} disabled={!acc || busy}>{busy ? 'Building…' : `Build ${CADENCE[cad].short}`}</button>
     </Modal>
   )
 }
@@ -114,7 +134,7 @@ function QbrView({ id, me, canEdit, scope, accById, onClose }) {
   const { data: r, error, reload } = useLoad(() => supabase.from('qbr_reports').select('*').eq('id', id).single().then(must), [id])
   const live = useLoad(async () => (r && r.status !== 'final' && scope ? buildMetrics(r, scope.allCampaigns || [], byId(scope.people)) : null), [r?.id, r?.status, r?.period_start, !!scope])
   const [f, setF] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false)
-  if (!r) return <Modal title="QBR" onClose={onClose}><Err>{error}</Err>{!error && <p className="muted">Loading…</p>}</Modal>
+  if (!r) return <Modal title="Business review" onClose={onClose}><Err>{error}</Err>{!error && <p className="muted">Loading…</p>}</Modal>
   const form = f || Object.fromEntries(NARRATIVE.map(([k]) => [k, r[k] || '']))
   const m = r.status === 'final' ? r.snapshot : live.data
   const editing = canEdit && r.status === 'draft'
@@ -125,11 +145,11 @@ function QbrView({ id, me, canEdit, scope, accById, onClose }) {
   }
   const finalize = async () => {
     if (!m) return
-    if (!window.confirm('Finalise this QBR? The numbers are locked as they are now, and Campaign Managers can then see it.')) return
+    if (!window.confirm('Finalise this review? The numbers are locked as they are now, and Campaign Managers can then see it.')) return
     await save({ status: 'final', snapshot: { ...m, built_at: new Date().toISOString() }, finalized_at: new Date().toISOString() })
   }
   const reopen = async () => { if (window.confirm('Reopen as a draft? The numbers will refresh from live data.')) await save({ status: 'draft', snapshot: null, finalized_at: null }) }
-  const del = async () => { if (!window.confirm('Delete this QBR?')) return; try { must(await supabase.from('qbr_reports').delete().eq('id', r.id)); onClose() } catch (e) { setErr(e.message) } }
+  const del = async () => { if (!window.confirm('Delete this review?')) return; try { must(await supabase.from('qbr_reports').delete().eq('id', r.id)); onClose() } catch (e) { setErr(e.message) } }
   return (
     <Modal title={r.title} onClose={onClose} wide>
       <div className="row no-print">
@@ -140,33 +160,33 @@ function QbrView({ id, me, canEdit, scope, accById, onClose }) {
       </div>
       <Err>{err || live.error}</Err>
       {editing && <div className="card no-print">
-        <p className="muted small">Write the story here. It appears in the QBR below.</p>
+        <p className="muted small">Write the story here. It appears in the review below.</p>
         {NARRATIVE.map(([k, label, ph]) => <label key={k}>{label}<textarea rows={3} value={form[k]} onChange={(e) => setF({ ...form, [k]: e.target.value })} placeholder={ph} /></label>)}
       </div>}
-      {!m?.cur ? <p className="muted">{live.error ? '' : r.status === 'final' ? 'This QBR has no saved numbers. Reopen it as a draft to rebuild them.' : 'Building the numbers…'}</p> : <QbrDocument r={{ ...r, ...form }} m={m} client={accById[r.account_id]?.name} people={byId(scope?.people)} />}
+      {!m?.cur ? <p className="muted">{live.error ? '' : r.status === 'final' ? 'This review has no saved numbers. Reopen it as a draft to rebuild them.' : 'Building the numbers…'}</p> : <QbrDocument r={{ ...r, ...form }} m={m} client={accById[r.account_id]?.name} people={byId(scope?.people)} />}
     </Modal>
   )
 }
 
-function Trend({ cur, prev, unit = '%', lowerBetter }) {
+function Trend({ cur, prev, unit = '%', lowerBetter, per = 'quarter' }) {
   if (cur == null || prev == null) return null
   const d = Math.round((cur - prev) * 10) / 10
   if (d === 0) return <span className="trend">no change</span>
   const good = lowerBetter ? d < 0 : d > 0
-  return <span className={`trend ${good ? 'up' : 'down'}`}>{d > 0 ? '▲' : '▼'} {Math.abs(d)}{unit === '%' ? ' pts' : ''} vs last quarter</span>
+  return <span className={`trend ${good ? 'up' : 'down'}`}>{d > 0 ? '▲' : '▼'} {Math.abs(d)}{unit === '%' ? ' pts' : ''} vs last {per}</span>
 }
 
 function QbrDocument({ r, m, client, people }) {
-  const t = m.cur.tot; const p = m.prev?.tot
+  const t = m.cur.tot; const p = m.prev?.tot; const c = CADENCE[r.cadence] || CADENCE.qbr
   const Kpi = ({ label, v, rag, prev, sub, lowerBetter, unit }) => (
-    <div className={`qbr-kpi rag-${rag || ''}`}><span>{label}</span><b>{unit === 'n' ? v : pct(v)}</b>{sub && <small>{sub}</small>}<Trend cur={v} prev={prev} unit={unit} lowerBetter={lowerBetter} /></div>
+    <div className={`qbr-kpi rag-${rag || ''}`}><span>{label}</span><b>{unit === 'n' ? v : pct(v)}</b>{sub && <small>{sub}</small>}<Trend cur={v} prev={prev} unit={unit} lowerBetter={lowerBetter} per={c.unit} /></div>
   )
   const prof = m.profile
   return (
     <div className="doc qbr">
       <header className="doc-head">
         <img src="/logo-full.png" alt="Trualliant" />
-        <div><h2>Quarterly Business Review</h2><span className="muted">{client} · {longDate(r.period_start)} to {longDate(r.period_end)}</span></div>
+        <div><h2>{c.name}</h2><span className="muted">{client} · {longDate(r.period_start)} to {longDate(r.period_end)}</span></div>
       </header>
       {prof && <>
         <h4 className="doc-section">Engagement</h4>

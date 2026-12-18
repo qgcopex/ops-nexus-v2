@@ -8,7 +8,7 @@ import { downloadCsv } from '../lib/csv'
 import { CampaignSelect, Err, Empty, Badge, Modal } from '../components/ui'
 
 // Monthly scorecard per agent, built from the other tools:
-//   Productivity = output vs daily targets, Quality = average QA score,
+//   Performance = output vs daily targets, Quality = average QA score,
 //   Attendance = days present vs scheduled working days, Errors = 100 minus a penalty per error.
 // Overall = weighted average of the parts that have data (weights are set per campaign).
 const DEFAULT_W = { productivity: 40, quality: 30, attendance: 20, errors: 10, error_penalty: 10 }
@@ -74,7 +74,7 @@ export default function Scorecards() {
         <>
           <div className="stats">{['Exceeds', 'Meets', 'Needs improvement', 'Below expectations'].map((k) => <div key={k} className="stat"><span>{k}</span><b>{rows.filter((r) => rating(r.overall)?.[0] === k).length}</b></div>)}</div>
           <div className="table-wrap"><table>
-            <thead><tr><th>#</th><th>Name</th><th>Productivity</th><th>Quality</th><th>Attendance</th><th>ZTP</th><th>Overall</th><th>Rating</th></tr></thead>
+            <thead><tr><th>#</th><th>Name</th><th>Performance</th><th>Quality</th><th>Attendance</th><th>ZTP</th><th>Overall</th><th>Rating</th></tr></thead>
             <tbody>{rows.map((r, i) => { const rt = rating(r.overall); return (
               <tr key={r.id}><td>{i + 1}</td><td>{r.name}{!camp && <div className="muted small">{r.campaign}</div>}</td>
                 <td>{pct(r.productivity)}</td><td>{pct(r.quality)}<div className="muted small">{r.audits} audits</div></td><td>{pct(r.attendance)}</td><td>{r.errorCount}</td>
@@ -83,7 +83,7 @@ export default function Scorecards() {
           </table></div>
         </>
       )}
-      <p className="muted small">Productivity: output vs daily targets. Quality: average QA score. Attendance: days present vs scheduled working days (approved leave excluded). ZTP: 100 minus a set number of points per ZTP case (10 by default; disputed cases don't count). Ratings: Exceeds 95%+, Meets 85%+, Needs improvement 75%+.</p>
+      <p className="muted small">Performance: output vs daily targets. Quality: average QA score. Attendance: days present vs scheduled working days (approved leave excluded). ZTP: 100 minus a set number of points per ZTP case (10 by default; disputed cases don't count). Ratings: Exceeds 95%+, Meets 85%+, Needs improvement 75%+.</p>
       {weightsOpen && <Weights campaigns={scope.data?.campaigns || []} weights={data?.weights || {}} onClose={() => { setWeightsOpen(false); reload() }} />}
     </div>
   )
@@ -95,7 +95,7 @@ function MyCard({ r }) {
     <div>
       <div className="stats">
         <div className="stat"><span>Overall</span><b>{pct(r.overall)}</b>{rt && <small><Badge kind={rt[1]}>{rt[0]}</Badge></small>}</div>
-        <div className="stat"><span>Productivity</span><b>{pct(r.productivity)}</b><small>vs daily targets</small></div>
+        <div className="stat"><span>Performance</span><b>{pct(r.productivity)}</b><small>vs daily targets</small></div>
         <div className="stat"><span>Quality</span><b>{pct(r.quality)}</b><small>{r.audits} audits</small></div>
         <div className="stat"><span>Attendance</span><b>{pct(r.attendance)}</b></div>
         <div className="stat"><span>ZTP</span><b>{r.errorCount}</b></div>
@@ -117,7 +117,7 @@ function Weights({ campaigns, weights, onClose }) {
     <Modal title="Scorecard weights" onClose={onClose}>
       <CampaignSelect campaigns={campaigns} value={camp} onChange={(v) => { setCamp(v); setW({ ...DEFAULT_W, ...(weights[v] || {}) }); setMsg('') }} all={false} />
       <div className="form2">
-        {['productivity', 'quality', 'attendance', 'errors'].map((k) => <label key={k}>{k === 'errors' ? 'ZTP' : k[0].toUpperCase() + k.slice(1)} weight %<input type="number" min="0" value={w[k]} onChange={(e) => setW({ ...w, [k]: e.target.value })} /></label>)}
+        {['productivity', 'quality', 'attendance', 'errors'].map((k) => <label key={k}>{k === 'errors' ? 'ZTP' : k === 'productivity' ? 'Performance' : k[0].toUpperCase() + k.slice(1)} weight %<input type="number" min="0" value={w[k]} onChange={(e) => setW({ ...w, [k]: e.target.value })} /></label>)}
         <label>Points off per ZTP case<input type="number" min="0" value={w.error_penalty} onChange={(e) => setW({ ...w, error_penalty: e.target.value })} /></label>
       </div>
       <p className={total === 100 ? 'ok' : 'error'}>Total {total}%{total !== 100 && ' (should add up to 100)'}</p>

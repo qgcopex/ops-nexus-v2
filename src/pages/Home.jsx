@@ -22,7 +22,7 @@ const BLURB = {
   requests: 'Request system access; approvals and IT',
   actions: 'Tasks with owners and due dates',
   calibration: 'Score the same call together; align auditors',
-  qbr: 'Quarterly business reviews per client',
+  qbr: 'Weekly, monthly and quarterly business reviews per client',
   pulse: 'Quick employee check-in surveys',
 }
 

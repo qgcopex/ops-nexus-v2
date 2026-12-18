@@ -24,5 +24,5 @@ export function firstName(full) {
 }
 
 // Web address for each tool. The internal tool key stays the same; only the URL changes.
-export const TOOL_PATH = { production: 'performance', dashboard: 'performance-dashboard', errors: 'ztp' }
+export const TOOL_PATH = { production: 'performance', dashboard: 'performance-dashboard', errors: 'ztp', qbr: 'business-reviews' }
 export const toolPath = (key) => `/${TOOL_PATH[key] || key}`
